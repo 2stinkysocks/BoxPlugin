@@ -28,17 +28,23 @@ public class CurseManager {
     private final NamespacedKey isCursed = new NamespacedKey(BoxPlugin.instance, "isCursed");
     private final NamespacedKey soulValueKey = new NamespacedKey(BoxPlugin.instance, "soulValue");
     private final NamespacedKey soulOwnerKey = new NamespacedKey(BoxPlugin.instance, "soulOwner");
+    private final NamespacedKey oldPerksKey = new NamespacedKey(BoxPlugin.instance, "old_perks");
+    private final NamespacedKey oldMegaPerksKey = new NamespacedKey(BoxPlugin.instance, "old_megaperks");
 
     public void removePerksExtraPerks(Player p) {
         //save all selected perks to re-equip later
-        List<PerksManager.Perk> currentPerks = BoxPlugin.instance.getPerksManager().getSelectedPerks(p);
-        p.getPersistentDataContainer().set(new NamespacedKey(BoxPlugin.instance, "old_perks"),
-                PersistentDataType.STRING, String.join("\n", currentPerks.stream().map(pe -> pe.instance.getKey()).collect(Collectors.toList())));
+        if(!BoxPlugin.instance.getPerksManager().getSelectedPerks(p).isEmpty()){
+            List<PerksManager.Perk> currentPerks = BoxPlugin.instance.getPerksManager().getSelectedPerks(p);
+            p.getPersistentDataContainer().set(oldPerksKey,
+                    PersistentDataType.STRING, currentPerks.stream().map(pe -> pe.instance.getKey()).collect(Collectors.joining("\n")));
+        }
 
         //save all selected megaperks to re-equip later
-        List<PerksManager.MegaPerk> currentMegaPerks = BoxPlugin.instance.getPerksManager().getSelectedMegaPerks(p);
-        p.getPersistentDataContainer().set(new NamespacedKey(BoxPlugin.instance, "old_megaperks"),
-                PersistentDataType.STRING, String.join("\n", currentMegaPerks.stream().map(pe -> pe.instance.getKey()).collect(Collectors.toList())));
+        if(!BoxPlugin.instance.getPerksManager().getSelectedMegaPerks(p).isEmpty()){
+            List<PerksManager.MegaPerk> currentMegaPerks = BoxPlugin.instance.getPerksManager().getSelectedMegaPerks(p);
+            p.getPersistentDataContainer().set(oldMegaPerksKey,
+                    PersistentDataType.STRING, currentMegaPerks.stream().map(pe -> pe.instance.getKey()).collect(Collectors.joining("\n")));
+        }
 
         if(BoxPlugin.instance.getXpManager().getLevel(p) < 50){//remove all perks
             for(PerksManager.Perk perk : BoxPlugin.instance.getPerksManager().getSelectedPerks(p)) {
@@ -48,15 +54,14 @@ public class CurseManager {
             }
             p.getPersistentDataContainer().remove(new NamespacedKey(BoxPlugin.instance, "selected_perks"));
         } else {//let them keep one
-            while(currentPerks.size() > 1) {
-                PerksManager.Perk perk = currentPerks.remove(currentPerks.size() - 1);
+            for(PerksManager.Perk perk : BoxPlugin.instance.getPerksManager().getSelectedPerks(p)) {
                 if(perk != null) {
                     perk.instance.onUnequip(p);
                 }
             }
 
-            BoxPlugin.instance.getPerksManager().setSelectedPerks(p, currentPerks);
-            BoxPlugin.instance.getPerksManager().setSelectedPerks(p, currentPerks);
+//            BoxPlugin.instance.getPerksManager().setSelectedPerks(p, currentPerks); idk why i added this
+//            BoxPlugin.instance.getPerksManager().setSelectedMegaPerks(p, currentMegaPerks);
             for(PerksManager.MegaPerk megaPerk : BoxPlugin.instance.getPerksManager().getSelectedMegaPerks(p)) {
                 if(megaPerk != null) {
                     megaPerk.instance.onUnequip(p);
@@ -132,11 +137,13 @@ public class CurseManager {
             List<PerksManager.Perk> oldPerks = Arrays.stream(p.getPersistentDataContainer().get(new NamespacedKey(BoxPlugin.instance, "old_perks"),
                     PersistentDataType.STRING).split("\n")).map(s -> PerksManager.Perk.getByName(s)).collect(Collectors.toList());
             BoxPlugin.instance.getPerksManager().setSelectedPerks(p, oldPerks);
+            p.getPersistentDataContainer().remove(oldPerksKey);
         }
         if(p.getPersistentDataContainer().has(new NamespacedKey(BoxPlugin.instance, "old_megaperks"))) {
             List<PerksManager.MegaPerk> oldMegaPerks = Arrays.stream(p.getPersistentDataContainer().get(new NamespacedKey(BoxPlugin.instance, "old_megaperks"),
                     PersistentDataType.STRING).split("\n")).map(s -> PerksManager.MegaPerk.getByName(s)).collect(Collectors.toList());
             BoxPlugin.instance.getPerksManager().setSelectedMegaPerks(p, oldMegaPerks);
+            p.getPersistentDataContainer().remove(oldMegaPerksKey);
         }
     }
 

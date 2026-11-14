@@ -33,6 +33,7 @@ import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.metadata.FixedMetadataValue;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.RayTraceResult;
@@ -49,6 +50,7 @@ public class Listeners implements Listener {
     private HashMap<Pair, Integer> sublimateHitMap = new HashMap<>();
     private HashMap<UUID, Long> cooldownDivine = new HashMap<>();
     private HashMap<Pair, DamageMap> elementHashmap = new HashMap<>();
+    private HashMap<UUID, Double> lifeStealTickMap = new HashMap<>();//map of healing done by a player per tick of lifesteal
 
     @EventHandler
     public void clearDeads(EntityDeathEvent e){
@@ -808,11 +810,25 @@ public class Listeners implements Listener {
 
             ItemStack mainHandItem = p.getItemInHand();
             if(mainHandItem != null && mainHandItem.getItemMeta() != null && CustomEnchantsMain.Enchant.LifeSteal.instance.hasEnchant(mainHandItem)){//lifesteal enchant on weapon
+                double tickHeal = 0;
+                if(lifeStealTickMap.containsKey(p.getUniqueId())){
+                    tickHeal = lifeStealTickMap.get(p.getUniqueId());
+                }
+                if(tickHeal >= 5.0){
+                    return;
+                }
 
                 int lifeStealLvl = CustomEnchantsMain.Enchant.LifeSteal.instance.getLevel(mainHandItem);
                 double lifeStealAmount = CustomEnchantsMain.Enchant.LifeSteal.instance.getEffectivnessFromTotalLvl(lifeStealLvl);
-                Util.debug(p, "Healed for " + (e.getFinalDamage() * lifeStealAmount) + " from lifesteal");
-                p.setHealth(Math.min(p.getHealth() + (e.getFinalDamage() * lifeStealAmount), p.getAttribute(Attribute.MAX_HEALTH).getValue()));
+                double healAmmount = Math.min((e.getFinalDamage() * lifeStealAmount), 5);
+                double newHeal = healAmmount + tickHeal;
+                if(newHeal >= 5.0){
+                    healAmmount = 5.0 - tickHeal;
+                }
+                lifeStealTickMap.put(p.getUniqueId(), newHeal);
+                Util.debug(p, "Healed for " + healAmmount + " from lifesteal");
+                p.setHealth(Math.min(p.getHealth() + healAmmount, p.getAttribute(Attribute.MAX_HEALTH).getValue()));
+                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> lifeStealTickMap.remove(p.getUniqueId()));
             }
         }
     }

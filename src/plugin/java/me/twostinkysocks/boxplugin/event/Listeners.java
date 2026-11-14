@@ -59,6 +59,7 @@ public class Listeners implements Listener {
     record pvpPair(UUID attacker, UUID target) {}
     private Map<pvpPair, Integer> playerHits = new HashMap<>();//map of player pairs to check how much each person is hit by another person
     private Map<UUID, Set<UUID>> Attackers = new HashMap<>();//map of attackers who hit a player while they are in combat
+    private HashMap<UUID, Double> lifeStealTickMap = new HashMap<>();//map of healing done by a player per tick of lifesteal
 
     public RegisteredItem getRegisteredItem(){
         RegisteredItem RegisteredItem = new RegisteredItem();
@@ -90,11 +91,19 @@ public class Listeners implements Listener {
             if(e.getEntity().getKiller() != null) {
                 Player p = e.getEntity().getKiller();
                 if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)) {
-                    HashMap<Integer, ItemStack> leftover = p.getInventory().addItem(e.getDrops().toArray(new ItemStack[0]));
+                    ArrayList<Material> matBlacklist = BoxPlugin.instance.getItemFilterManager().getPlayerFilters(p);
+                    List<ItemStack> filteredDrops = new ArrayList<>();
+                    for (ItemStack item : e.getDrops()) {
+                        if (matBlacklist.contains(item.getType())) {
+                            p.getWorld().dropItemNaturally(e.getEntity().getLocation(), item);
+                        } else {
+                            filteredDrops.add(item);
+                        }
+                    }
+                    HashMap<Integer, ItemStack> leftover = p.getInventory().addItem(filteredDrops.toArray(new ItemStack[0]));
                     e.getDrops().clear();
-                    for(ItemStack item : leftover.values()) {
-                        Item drop = (Item) p.getWorld().spawnEntity(e.getEntity().getLocation(), EntityType.ITEM);
-                        drop.setItemStack(item);
+                    for (ItemStack item : leftover.values()) {
+                        p.getWorld().dropItemNaturally(e.getEntity().getLocation(), item);
                     }
                     p.giveExp(e.getDroppedExp());
                     e.setDroppedExp(0);
@@ -202,8 +211,25 @@ public class Listeners implements Listener {
             Player p = (Player) e.getDamager();
             if(BoxPlugin.instance.getPerksManager().getSelectedMegaPerks(p).contains(PerksManager.MegaPerk.MEGA_LIFESTEAL)) {
                 if(p.getLocation().distance(e.getEntity().getLocation()) < 6) {
-                    Util.debug(p, "Healed for " + (e.getFinalDamage() * 0.15) + " from lifesteal");
-                    p.setHealth(Math.min(p.getHealth() + (e.getFinalDamage() * 0.15), p.getAttribute(Attribute.MAX_HEALTH).getValue()));
+                    double tickHeal = 0;
+                    if(lifeStealTickMap.containsKey(p.getUniqueId())){
+                        tickHeal = lifeStealTickMap.get(p.getUniqueId());
+                    }
+                    if(tickHeal >= 5.0){
+                        return;
+                    }
+
+                    double lifeStealAmount = 0.15;
+                    double healAmmount = Math.min((e.getFinalDamage() * lifeStealAmount), 5);
+                    double newHeal = healAmmount + tickHeal;
+                    if(newHeal >= 5.0){
+                        healAmmount = 5.0 - tickHeal;
+                    }
+                    lifeStealTickMap.put(p.getUniqueId(), newHeal);
+
+                    Util.debug(p, "Healed for " + healAmmount + " from lifesteal");
+                    p.setHealth(Math.min(p.getHealth() + healAmmount, p.getAttribute(Attribute.MAX_HEALTH).getValue()));
+                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> lifeStealTickMap.remove(p.getUniqueId()));
 
                 }
             }
@@ -604,7 +630,16 @@ public class Listeners implements Listener {
     public void blockDropItem(BlockDropItemEvent e) {
         Player p = e.getPlayer();
         if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)) {
-            HashMap<Integer, ItemStack> leftover = p.getInventory().addItem((e.getItems().stream().map(i -> i.getItemStack()).collect(Collectors.toList())).toArray(new ItemStack[0]));
+            ArrayList<Material> matBlacklist = BoxPlugin.instance.getItemFilterManager().getPlayerFilters(e.getPlayer());
+            List<ItemStack> newDrops = e.getItems().stream().map(Item::getItemStack).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            for (Item droppedItem : e.getItems()) {
+                if (matBlacklist.contains(droppedItem.getItemStack().getType())) {
+                    newDrops.remove(droppedItem.getItemStack());
+                    Item drop = (Item) p.getWorld().spawnEntity(e.getBlock().getLocation(), EntityType.ITEM);
+                    drop.setItemStack(droppedItem.getItemStack());
+                }
+            }
+            HashMap<Integer, ItemStack> leftover = p.getInventory().addItem(newDrops.toArray(new ItemStack[0]));
             e.getItems().clear();
             for(ItemStack item : leftover.values()) {
                 Item drop = (Item) p.getWorld().spawnEntity(e.getBlock().getLocation(), EntityType.ITEM);
@@ -797,11 +832,20 @@ public class Listeners implements Listener {
         if(e.getEntity().getKiller() != null) {
             Player p = e.getEntity().getKiller();
             if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)) {
-                HashMap<Integer, ItemStack> leftover = p.getInventory().addItem(e.getDrops().toArray(new ItemStack[0]));
+
+                ArrayList<Material> matBlacklist = BoxPlugin.instance.getItemFilterManager().getPlayerFilters(p);
+                List<ItemStack> filteredDrops = new ArrayList<>();
+                for (ItemStack item : e.getDrops()) {
+                    if (matBlacklist.contains(item.getType())) {
+                        p.getWorld().dropItemNaturally(e.getEntity().getLocation(), item);
+                    } else {
+                        filteredDrops.add(item);
+                    }
+                }
+                HashMap<Integer, ItemStack> leftover = p.getInventory().addItem(filteredDrops.toArray(new ItemStack[0]));
                 e.getDrops().clear();
-                for(ItemStack item : leftover.values()) {
-                    Item drop = (Item) p.getWorld().spawnEntity(e.getEntity().getLocation(), EntityType.ITEM);
-                    drop.setItemStack(item);
+                for (ItemStack item : leftover.values()) {
+                    p.getWorld().dropItemNaturally(e.getEntity().getLocation(), item);
                 }
                 p.giveExp(e.getDroppedExp());
                 e.setDroppedExp(0);
@@ -819,6 +863,17 @@ public class Listeners implements Listener {
     public void onItemBreak(EntityDamageEvent e) {
         if(e.getEntity() instanceof Item) {
             e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onItemPickup(PlayerAttemptPickupItemEvent e) {
+        ArrayList<Material> matBlacklist = BoxPlugin.instance.getItemFilterManager().getPlayerFilters(e.getPlayer());
+        Material itemToPickupType = e.getItem().getItemStack().getType();
+        for(Material matBlack : matBlacklist){
+            if(matBlack == itemToPickupType){
+                e.setCancelled(true);
+            }
         }
     }
 

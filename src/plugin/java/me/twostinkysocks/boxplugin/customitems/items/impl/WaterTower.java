@@ -76,8 +76,9 @@ public class WaterTower extends CustomItem {
                     && e instanceof LivingEntity && !e.isDead() && e.getLocation().distanceSquared(origin) <= 18*18);
             Util.debug(p, "Found " + nearby.size() + " living entities within 18 blocks");
             int i = 0; // max 4 entities
+            int j = 0; //skipped entities not in line of sight
             for(Entity e : nearby) {
-                if(i >= 4) break;
+                if(i >= 4 + j) break;
 
 
                 // ray trace
@@ -87,7 +88,6 @@ public class WaterTower extends CustomItem {
                 RayTraceResult blocksInWay = p.getWorld().rayTraceBlocks(origin, travelDir.clone().normalize(), distanceToTarget);
                 if(blocksInWay == null){
                     // draw line
-                    Util.debug(p, "Raytraced entity was FOUND");
                     Particle.DustOptions dustOptions = new Particle.DustOptions(Color.fromRGB(0, 140, 255), 1.5F);
                     RenderUtil.renderDustLine(origin, travelDir, dustOptions);
                     RenderUtil.renderParticleHelix(origin, travelDir, 0.3, 60, Particle.BUBBLE, 0.05);
@@ -104,6 +104,8 @@ public class WaterTower extends CustomItem {
                     } else {
                         dmg.damage(damage*2, p);
                     }
+                } else {
+                    j++;
                 }
                 i++;
             }

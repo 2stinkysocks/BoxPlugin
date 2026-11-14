@@ -154,6 +154,9 @@ commands:
   changepopname:
     usage: /<command>
     description: change the name of where data is stored for popping
+  filteritems:
+    usage: /<command>
+    description: set items to filter
 permissions:
   boxplugin.manageperks:
     default: false
@@ -222,6 +225,9 @@ permissions:
     default: false
   boxplugin.twentyfivemilbanklimit:
     description: increases limit to 25m
+    default: false
+  boxplugin.bigfilter:
+    description: big item filter
     default: false
   boxplugin.nobanklimit:
     description: removes bank limit

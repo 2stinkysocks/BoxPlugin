@@ -21,6 +21,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.command.*;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -56,6 +57,7 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
 //    private HashMap<String, ArrayList<UUID>> spawnedEntities;
     private HashMap<Long, UUID> timeParis;
     private HashMap<String, HashMap<Long, UUID>> spawnedEntities;
+    private HashMap<UUID, Integer> skippedMobs;
 
     private YamlConfiguration config;
 
@@ -63,6 +65,7 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
         tasks = new ArrayList<>();
         toDeAgro = new ArrayList<>();
         spawnedEntities = new HashMap<String, HashMap<Long, UUID>>();
+        skippedMobs = new HashMap<>();
         BoxPlugin.instance.getCommand("terrainregenerator").setExecutor(this);
         BoxPlugin.instance.getCommand("mmxp").setExecutor(this);
         BoxPlugin.instance.getCommand("mmxp").setTabCompleter(this);
@@ -284,6 +287,22 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
                 }
                 UUID uuid = timeMap.get(oldestMobTime);
                 if(Bukkit.getEntity(uuid) != null) {
+                    //check if the mob is low
+                    LivingEntity curMob = (LivingEntity) Bukkit.getEntity(uuid);
+                    //if the mob took more than 8% max hp damage
+                    double maxHp = curMob.getAttribute(Attribute.MAX_HEALTH).getValue();
+                    if((maxHp - maxHp * 0.08) > curMob.getHealth()){
+                        if(skippedMobs != null && skippedMobs.containsKey(uuid)){
+                            skippedMobs.put(uuid, skippedMobs.get(uuid) + 1);
+                        } else {
+                            skippedMobs.put(uuid, 1);
+                        }
+                        if(skippedMobs.get(uuid) < 2){
+                            return;
+                        }
+                        //if the value gets to 3, (skipped 2 times) remove it and continue to remove
+                        skippedMobs.remove(uuid);
+                    }
                     if(this.config.isSet("entities." + name + ".isMythic") && this.config.getBoolean("entities." + name + ".isMythic")) {
                         // reduce memory usage hopefully
                         ActiveMob am = ((MythicBukkit)Bukkit.getPluginManager().getPlugin("MythicMobs")).getMobManager().getMythicMobInstance(Bukkit.getEntity(uuid));
@@ -326,13 +345,19 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
             e.teleport(loc); // loading nbt resets loc to 0
         }
         if(this.config.getString("entities." + name + ".respawn-broadcast") != null) {
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', this.config.getString("entities." + name + ".respawn-broadcast")));
+            for(Player p : Bukkit.getOnlinePlayers()){
+                p.sendMessage(ChatColor.translateAlternateColorCodes('&', this.config.getString("entities." + name + ".respawn-broadcast")));
+            }
+            //Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', this.config.getString("entities." + name + ".respawn-broadcast")));
         }
     }
 
     private void schematicPreSpawn(String name) {
         if(this.config.getString("schematics." + name + ".respawn-pre-broadcast") != null) {
-            Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', this.config.getString("schematics." + name + ".respawn-pre-broadcast")));
+            for(Player p : Bukkit.getOnlinePlayers()){
+                p.sendMessage(ChatColor.translateAlternateColorCodes('&', this.config.getString("schematics." + name + ".respawn-pre-broadcast")));
+            }
+            //Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', this.config.getString("schematics." + name + ".respawn-pre-broadcast")));
         }
     }
 

@@ -81,8 +81,9 @@ public class InfernoTower extends CustomItem {
                     && e instanceof LivingEntity && !e.isDead() && e.getLocation().distanceSquared(origin) <= 32 * 32);
             Util.debug(p, "Found " + nearby.size() + " living entities within 32 blocks");
             int i = 0; // max 8 entities
+            int j = 0; //skipped entities not in line of sight
             for(Entity e : nearby) {
-                if(i >= 8) break;
+                if(i >= 8 + j) break;
 
 
                 // ray trace
@@ -92,7 +93,6 @@ public class InfernoTower extends CustomItem {
                 RayTraceResult blocksInWay = p.getWorld().rayTraceBlocks(origin, travelDir.clone().normalize(), distanceToTarget);
                 if(blocksInWay == null){
                     // draw line
-                    Util.debug(p, "Raytraced entity was FOUND");
                     Particle.DustOptions dustOptions = new Particle.DustOptions(Color.fromRGB(255, 0, 0), 1.5F);
                     RenderUtil.renderDustLine(origin, travelDir, dustOptions);
                     RenderUtil.renderParticleHelix(origin, travelDir, 0.3, 30, Particle.FLAME, 0.02);
@@ -110,6 +110,8 @@ public class InfernoTower extends CustomItem {
                     } else {
                         dmg.damage(damage*2, p);
                     }
+                } else {
+                    j++;
                 }
 
 

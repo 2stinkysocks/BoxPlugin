@@ -33,6 +33,12 @@ public class XPManager {
                 BoxPlugin.instance.getXpManager().addXP(p, BoxPlugin.instance.getConfig().getInt("xp-equation-constant") * 10);
                 int afterxp = BoxPlugin.instance.getXpManager().getXP(p);
                 int randomKeyChance = getRandNumFromLimit(600);
+                int randomRubyChance = getRandNumFromLimit(100);
+                int rubyChance = BoxPlugin.instance.getXpManager().getLevel(p)/100;
+                if(randomRubyChance <= rubyChance){//every 100 lvls get 1% more chance to get ruby on afk
+                    BoxPlugin.instance.getMarketManager().addRubies(p, 1);
+                    Bukkit.broadcastMessage(ChatColor.translateAlternateColorCodes('&', p.getName() + " &cJust got got a free ruby!! "));
+                }
                 CrateKey key = BoxPlugin.instance.getKeyManager().getKeyById("common");
                 if(randomKeyChance == 1){//1 out of 600
                     key = legendaryKey;

@@ -14,7 +14,8 @@ public class MegaPerkLifeSteal extends AbstractPerk {
         meta.setDisplayName(ChatColor.RED + "Lifesteal");
         meta.setLore(List.of(
                 "",
-                ChatColor.GRAY + "Heal for 15% of the damage enemies take from your melee hits"
+                ChatColor.GRAY + "Heal for 15% of the damage enemies take from your melee hits,",
+                ChatColor.GRAY + "the heal is capped at 5hp per hit."
         ));
         guiItem.setItemMeta(meta);
 

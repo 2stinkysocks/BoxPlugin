@@ -24,7 +24,6 @@ import me.twostinkysocks.boxplugin.util.PlaceholderAPIExpansion;
 import me.twostinkysocks.boxplugin.util.Util;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
-import net.luckperms.api.node.types.InheritanceNode;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.*;
 import org.bukkit.command.Command;
@@ -48,7 +47,6 @@ import su.nightexpress.excellentcrates.key.KeyManager;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -108,6 +106,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
     private ItemPopper itemPopperManager;
     private CurseManager curseManager;
     private ElementalUIManager elementManager;
+    private ItemFilterManager itemFilterManager;
 
     private Economy econ = null;
 
@@ -209,6 +208,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         voidBornEnchant = new VoidBornEnchant();
         customEnchantsMain = new CustomEnchantsMain();
         itemPopperManager = new ItemPopper();
+        itemFilterManager = new ItemFilterManager();
         curseManager = new CurseManager();
         elementManager = new ElementalUIManager();
 
@@ -269,6 +269,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         getCommand("removepopfromdatabase").setExecutor(this);
         getCommand("fuckitweball(neverrunthisunlessitsneeded)").setExecutor(this);
         getCommand("changepopname").setExecutor(this);
+        getCommand("filteritems").setExecutor(this);
         getServer().getPluginManager().registerEvents(new Listeners(), this);
         getServer().getPluginManager().registerEvents(new ArmorEquipEventListener(), this);
         load();
@@ -281,7 +282,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             for(World world : Bukkit.getWorlds()) {
                 for(Entity e : world.getEntities()) {
-                    if(e instanceof Zombie) {
+                    if(e.getType() == EntityType.ZOMBIE) {
                         ((Zombie) e).setConversionTime(-1);
                     }
                 }
@@ -413,6 +414,9 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
     }
     public ReforgeManager getReforgeManager(){
         return reforgeManager;
+    }
+    public ItemFilterManager getItemFilterManager(){
+        return itemFilterManager;
     }
 
     public ItemLivesManager getItemLivesManager() {
@@ -1219,6 +1223,10 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
                 else {
                     p.sendMessage(ChatColor.RED + "Incorrect Usage: use /changepopname [old name] [new name]");
                 }
+                return true;
+
+            } else if (label.equals("filteritems")) {
+                itemFilterManager.openFilterGUI(p);
                 return true;
 
             } else if (label.equals("fuckitweball(neverrunthisunlessitsneeded)")) {
