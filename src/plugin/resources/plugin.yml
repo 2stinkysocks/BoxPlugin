@@ -157,6 +157,15 @@ commands:
   filteritems:
     usage: /<command>
     description: set items to filter
+  startevent:
+    usage: /<command>
+    description: starts a specific event
+  endevent:
+    usage: /<command>
+    description: ends a specific event
+  events:
+    usage: /<command>
+    description: opt in and opt out of events
 permissions:
   boxplugin.manageperks:
     default: false
@@ -167,6 +176,9 @@ permissions:
   boxplugin.xpcommands:
     default: false
   boxplugin.givekey:
+    default: false
+  boxplugin.eventManager:
+    description: start and end events
     default: false
   boxplugin.resetperks:
     default: false

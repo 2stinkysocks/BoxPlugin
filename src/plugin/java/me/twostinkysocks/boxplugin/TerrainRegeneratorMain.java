@@ -289,9 +289,9 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
                 if(Bukkit.getEntity(uuid) != null) {
                     //check if the mob is low
                     LivingEntity curMob = (LivingEntity) Bukkit.getEntity(uuid);
-                    //if the mob took more than 8% max hp damage
+                    //if the mob took more than 5% max hp damage
                     double maxHp = curMob.getAttribute(Attribute.MAX_HEALTH).getValue();
-                    if((maxHp - maxHp * 0.08) > curMob.getHealth()){
+                    if((maxHp - maxHp * 0.05) > curMob.getHealth()){
                         if(skippedMobs != null && skippedMobs.containsKey(uuid)){
                             skippedMobs.put(uuid, skippedMobs.get(uuid) + 1);
                         } else {

@@ -178,7 +178,7 @@ public class AugmentedRailgun extends CustomItem {
             translation = direction.clone().normalize().multiply(3);
             spawnCircle(p, locationidk, translation, 0.5, 50, 0);
 
-            p.getWorld().spawnParticle(Particle.LAVA, locationidk, 50, 0.3, 0.3, 0.3);
+            p.getWorld().spawnParticle(Particle.LAVA, locationidk, 15, 0.3, 0.3, 0.3);
 
             startLocClone.add(direction.clone().normalize().multiply(3));
             if(finalRingTimer.containsKey(instanceUUID)) {

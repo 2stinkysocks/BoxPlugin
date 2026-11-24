@@ -638,4 +638,15 @@ public class Util {
 
         return locations;
     }
+
+    public static int getRand(int upperBound){
+        Random luck = new Random();
+        int randLuck = luck.nextInt(upperBound);
+        return randLuck;
+    }
+    public static double getRandDouble(double upperBound){
+        Random luck = new Random();
+        double randLuck = luck.nextDouble(upperBound);
+        return randLuck;
+    }
 }

@@ -75,11 +75,6 @@ public class Listeners implements Listener {
     }
 
     @EventHandler
-    public void moger(PlayerBucketEmptyEvent e){
-        e.getBlock()
-    }
-
-    @EventHandler
     public void playerCrouch(PlayerToggleSneakEvent e){
         ItemStack item = e.getPlayer().getInventory().getItemInMainHand();
         if(item.getItemMeta() != null && item.getItemMeta().getPersistentDataContainer().has(new NamespacedKey(BoxPlugin.instance, "ITEM_ID"), PersistentDataType.STRING)) {

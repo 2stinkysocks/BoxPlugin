@@ -1,0 +1,70 @@
+ExampleEvent:
+  <mob name, ex:Asmod>:
+    mob-type: 'Warden'
+    amountPerPlayer: 3
+    xpPerMob: 0
+    isMythic: true
+wardenFiesta:
+  Wardens:
+    mob-type: 'Warden'
+    amountPerPlayer: 2
+    xpPerMob: 0
+    isMythic: false
+BombadilloExtravaganza:
+  ExplosiveDillo:
+    mob-type: 'armadillo'
+    amountPerPlayer: 4
+    xpPerMob: 0
+    isMythic: true
+CreeperParade:
+  Creepa:
+    mob-type: 'creeper'
+    amountPerPlayer: 6
+    xpPerMob: 0
+    isMythic: true
+500Ghasts:
+  SpecialGhast:
+    mob-type: 'ghast'
+    xpPerMob: 0
+    isMythic: false
+    amountToSpawn: 500
+    Locations:
+      loc1:
+        x: 0
+        y: 0
+        z: 0
+      loc2:
+        x: 13
+        y: 54
+        z: 87
+RubyRobin:
+  RubyParrot:
+    mob-type: 'parrot'
+    xpPerMob: 0
+    isMythic: false
+    amountToSpawn: 3
+    Locations:
+      loc1:
+        x: 0
+        y: 0
+        z: 0
+      loc2:
+        x: 13
+        y: 54
+        z: 87
+      loc3:
+        x: 13
+        y: 54
+        z: 87
+      loc4:
+        x: 13
+        y: 54
+        z: 87
+      loc5:
+        x: 13
+        y: 54
+        z: 87
+      loc6:
+        x: 13
+        y: 54
+        z: 87

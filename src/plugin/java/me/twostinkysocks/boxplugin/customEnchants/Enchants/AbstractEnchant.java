@@ -12,7 +12,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
-public class AbstractEnchant {
+public abstract class AbstractEnchant {
     private int level;
     private String enchantName;
     private NamespacedKey enchantKey;

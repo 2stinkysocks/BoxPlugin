@@ -4,9 +4,17 @@ import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.ProtocolLibrary;
 import com.comphenix.protocol.ProtocolManager;
 import com.comphenix.protocol.events.PacketContainer;
+import com.sk89q.worldguard.WorldGuard;
+import com.sk89q.worldguard.protection.flags.Flag;
+import com.sk89q.worldguard.protection.flags.StateFlag;
+import com.sk89q.worldguard.protection.flags.registry.FlagConflictException;
+import com.sk89q.worldguard.protection.flags.registry.FlagRegistry;
+import io.lumine.mythic.bukkit.events.MythicMechanicLoadEvent;
 import io.lumine.mythic.bukkit.utils.events.extra.ArmorEquipEventListener;
 import me.twostinkysocks.boxplugin.ItemModification.ItemPopper;
 import me.twostinkysocks.boxplugin.ItemModification.RegisteredItem;
+import me.twostinkysocks.boxplugin.MythicMobsExpansion.EvokerCastMechanic;
+import me.twostinkysocks.boxplugin.MythicMobsExpansion.PolyMoprhMechanic;
 import me.twostinkysocks.boxplugin.compressor.Compressor;
 import me.twostinkysocks.boxplugin.customEnchants.CustomEnchantsMain;
 import me.twostinkysocks.boxplugin.customEnchants.Enchants.*;
@@ -33,6 +41,8 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -51,7 +61,7 @@ import java.sql.SQLException;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabCompleter {
+public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabCompleter, Listener {
     private ProtocolManager protocolManager;
 
     public static BoxPlugin instance;
@@ -86,6 +96,8 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
 
     private ItemLivesManager itemLivesManager;
 
+    private AetherEventsManager aetherEventsManager;
+
     private LotteryManager lotteryManager;
     private MegaPerkHeartSteal megaperkHeartSteal;
     private CustomEnchantsMain customEnchantsMain;
@@ -116,12 +128,16 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
 
     private YamlConfiguration offlineXPFile;
 
-//    private StateFlag entityInteract;
+    public static StateFlag EVENT_AREA;
+    public static StateFlag KOTH_AREA;
 
     @Override
     public void onDisable() {
         for(Player p : Bukkit.getOnlinePlayers()) {
             p.getPersistentDataContainer().set(new NamespacedKey(BoxPlugin.instance, "PREVIOUS_HEALTH"), PersistentDataType.DOUBLE, p.getHealth());
+        }
+        if(instance.getAetherEventsManager().activeEvent()){
+            instance.getAetherEventsManager().getCurEvent().instance.setActivity(false);
         }
     }
     private boolean setupEconomy() {
@@ -211,6 +227,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         itemFilterManager = new ItemFilterManager();
         curseManager = new CurseManager();
         elementManager = new ElementalUIManager();
+        aetherEventsManager = new AetherEventsManager();
 
         excellentCrates = (CratesPlugin) getServer().getPluginManager().getPlugin("ExcellentCrates");
         keyManager = excellentCrates.getKeyManager();
@@ -270,8 +287,13 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         getCommand("fuckitweball(neverrunthisunlessitsneeded)").setExecutor(this);
         getCommand("changepopname").setExecutor(this);
         getCommand("filteritems").setExecutor(this);
+        getCommand("startevent").setExecutor(this);
+        getCommand("endevent").setExecutor(this);
+        getCommand("endevent").setExecutor(this);
+        getCommand("events").setExecutor(this);
         getServer().getPluginManager().registerEvents(new Listeners(), this);
         getServer().getPluginManager().registerEvents(new ArmorEquipEventListener(), this);
+        getServer().getPluginManager().registerEvents(this, this);
         load();
         if(Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             new PlaceholderAPIExpansion().register();
@@ -329,21 +351,57 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
             return;
         }
     }
-//
-//    @Override
-//    public void onLoad() {
-//        FlagRegistry fr = WorldGuard.getInstance().getFlagRegistry();
-//        try{
-//            StateFlag flag = new StateFlag("entityInteract", true);
-//            fr.register(flag);
-//            entityInteract = flag;
-//        } catch(FlagConflictException e) {
-//            Flag<?> existing = fr.get("entityInteract");
-//            if(existing instanceof StateFlag) {
-//                entityInteract = (StateFlag) existing;
-//            }
-//        }
-//    }
+
+    @EventHandler
+    public void onMechanicLoad(MythicMechanicLoadEvent event) {
+        if (event.getMechanicName().equalsIgnoreCase("evokercast")) {
+            event.register(new EvokerCastMechanic(
+                    event.getContainer().getManager(),
+                    event.getContainer().getFile(),
+                    event.getConfig().getLine(),
+                    event.getConfig()
+            ));
+
+            getLogger().info("Registered evokercast mechanic");
+        }
+        if (event.getMechanicName().equalsIgnoreCase("polymorph")) {
+            event.register(new PolyMoprhMechanic(
+                    event.getContainer().getManager(),
+                    event.getContainer().getFile(),
+                    event.getConfig().getLine(),
+                    event.getConfig()
+            ));
+
+            getLogger().info("Registered polymorph mechanic");
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        FlagRegistry fr = WorldGuard.getInstance().getFlagRegistry();
+        try{
+            StateFlag flag = new StateFlag("eventArea", false);
+            fr.register(flag);
+            EVENT_AREA = flag;
+        } catch(FlagConflictException e) {
+            Flag<?> existing = fr.get("eventArea");
+            if(existing instanceof StateFlag) {
+                EVENT_AREA = (StateFlag) existing;
+            }
+        }
+        try{
+            StateFlag flag = new StateFlag("eventKoth", false);
+            fr.register(flag);
+            KOTH_AREA = flag;
+        } catch(FlagConflictException e) {
+            Flag<?> existing = fr.get("eventKoth");
+            if(existing instanceof StateFlag) {
+                KOTH_AREA = (StateFlag) existing;
+            }
+        }
+    }
+
+
 
     public HashMap<UUID, HashMap<UUID, Integer>> getKillsInHour() {
         return killsInHour;
@@ -421,6 +479,10 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
 
     public ItemLivesManager getItemLivesManager() {
         return itemLivesManager;
+    }
+
+    public AetherEventsManager getAetherEventsManager(){
+        return aetherEventsManager;
     }
 
     public LotteryManager getLotteryManager() {
@@ -615,7 +677,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
                         int xp = Integer.parseInt(args[2]);
                         int existingxp = getXpManager().getXP(target);
                         getXpManager().setXP(target, existingxp+xp);
-                        Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(target, existingxp, existingxp+xp, true));
+                        Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(target, existingxp, existingxp+xp));
                         p.sendMessage(ChatColor.GREEN + "Added " + xp + " xp to " + target.getName());
                     } catch(NumberFormatException e) {
                         p.sendMessage(ChatColor.RED + "Usage: /boxxp <get|set|add> [player] [amount]");
@@ -1243,6 +1305,43 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
 //                    throw new RuntimeException(e);
 //                }
                 return true;
+            } else if (label.equals("startevent")) {
+                if(!p.hasPermission("boxplugin.eventManager")) {
+                    p.sendMessage(ChatColor.RED + "You don't have permission!");
+                    return true;
+                }
+                if(args.length == 1){
+                    String eventName = args[0].replace("_", " ");
+                    instance.getAetherEventsManager().setSpecificEvent(eventName);
+                }
+                else {
+                    p.sendMessage(ChatColor.RED + "Incorrect Usage: use /startevent [event name]");
+                }
+                return true;
+
+            } else if (label.equals("endevent")) {
+                if(!p.hasPermission("boxplugin.eventManager")) {
+                    p.sendMessage(ChatColor.RED + "You don't have permission!");
+                    return true;
+                }
+                if(args.length == 1){
+                    String eventName = args[0].replace("_", " ");
+                    instance.getAetherEventsManager().cancelSpecificEvent(eventName);
+                }
+                else {
+                    p.sendMessage(ChatColor.RED + "Incorrect Usage: use /endevent [event name]");
+                }
+                return true;
+
+            } else if (label.equals("events")) {
+                if(instance.getAetherEventsManager().isOptIn(p)){
+                    instance.getAetherEventsManager().setOptOut(p, true);
+                    p.sendMessage(ChatColor.RED + "You will no longer be included in future events.");
+                } else {
+                    instance.getAetherEventsManager().setOptOut(p, false);
+                    p.sendMessage(ChatColor.GREEN + "You will now be included in future events.");
+                }
+                return true;
             }
         }
 
@@ -1373,6 +1472,12 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         } else if(alias.equals("aetherenchant")) {
             if(args.length == 1) {
                 StringUtil.copyPartialMatches(args[0], CustomEnchantsMain.Enchant.getKeys(), completions);
+                completions.replaceAll(s -> s.replace(" ", "_"));
+                return completions;
+            }
+        } else if(alias.equals("startevent") || alias.equals("endevent")) {
+            if(args.length == 1) {
+                StringUtil.copyPartialMatches(args[0], AetherEventsManager.Event.getKeys(), completions);
                 completions.replaceAll(s -> s.replace(" ", "_"));
                 return completions;
             }

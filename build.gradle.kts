@@ -67,7 +67,7 @@ dependencies {
     pluginShade("com.github.stefvanschie.inventoryframework:IF:0.10.8")
 
     paperweight.paperDevBundle("1.21.4-R0.1-SNAPSHOT")
-    horizon.horizonApi("1.0.0.+")
+    horizon.horizonApi("1.0.0+72")
 }
 
 group = "me.twostinkysocks"
