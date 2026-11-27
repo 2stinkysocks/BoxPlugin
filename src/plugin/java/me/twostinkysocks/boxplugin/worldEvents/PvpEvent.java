@@ -42,6 +42,9 @@ public class PvpEvent extends AbstractEvent{
         p.playSound(p, Sound.ITEM_TRIDENT_THUNDER, SoundCategory.MASTER, 1f, 0.5f);
         p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4&lKEEP INVENTORY IS ON FOR THIS EVENT"));
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        }
     }
 
     @Override
@@ -60,7 +63,7 @@ public class PvpEvent extends AbstractEvent{
             if(i[0] >= 60 || !this.active){//5 mins
                 setActivity(false);
                 for(Player p : Bukkit.getOnlinePlayers()){//set player rankings
-                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                         playerRanks.put(p.getUniqueId(), 1);
                         updateRankings(p);
                     }
@@ -70,11 +73,12 @@ public class PvpEvent extends AbstractEvent{
                     int pos = playerRanks.get(uuid);
                     eventEnd(p, pos);
                 }
+                this.playerRanks.clear();
                 task.cancel();
             }
             if(i[0] == 54){//30 seconds before end
                 for(Player p : Bukkit.getOnlinePlayers()){//set player rankings
-                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                         p.playSound(p, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1f, 0.8f);
                         p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4&lWARING: &r&cEvent ends in 30 seconds."));
                     }
@@ -149,6 +153,10 @@ public class PvpEvent extends AbstractEvent{
             player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4/events to toggle participation"));
         }
 
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
+
         if (p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos > 3) {
             p.sendMessage(ChatColor.BLUE + "You have gained 3500 XP and " + ChatColor.GOLD + "" + ChatColor.BOLD + "16 Giga Coins"
                     + ChatColor.RESET + "" + ChatColor.BLUE + " for competing in the " + this.eventName + " event");
@@ -169,6 +177,5 @@ public class PvpEvent extends AbstractEvent{
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
         }
-        this.playerRanks.clear();
     }
 }

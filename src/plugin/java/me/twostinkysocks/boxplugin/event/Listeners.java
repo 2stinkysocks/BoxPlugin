@@ -158,6 +158,9 @@ public class Listeners implements Listener {
 
     @EventHandler
     public void entityDeathInEvent(EntityDeathEvent e){
+        if(e.getEntity().getKiller() instanceof Player p && BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
         //player kills warden in warden event
         if(e.getEntityType() == EntityType.WARDEN && AetherEventsManager.Event.WardenFiesta.instance.isActive() && e.getEntity().getKiller() instanceof Player) {
             Player p = e.getEntity().getKiller();
@@ -485,6 +488,13 @@ public class Listeners implements Listener {
         if(p.getPersistentDataContainer().has(BoxPlugin.instance.getLotteryManager().inLotteryKey, PersistentDataType.INTEGER) && !BoxPlugin.instance.getLotteryManager().hasTickets(p)) {
             p.getPersistentDataContainer().remove(BoxPlugin.instance.getLotteryManager().inLotteryKey);
         }
+        if(BoxPlugin.instance.getPolyMoprhManager().isPolyed(p)){
+            Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, () -> {
+                if (p.isOnline()) {
+                    BoxPlugin.instance.getPolyMoprhManager().removePolymorph(p);
+                }
+            }, 100L);
+        }
     }
 
     @EventHandler
@@ -740,7 +750,7 @@ public class Listeners implements Listener {
         }
         List<ItemStack> newDropsMagnet = new ArrayList<>();
         //only double drops of blocks listed as blocks that drop xp in config
-        if(AetherEventsManager.Event.MiningFiesta.instance.isActive()){
+        if(AetherEventsManager.Event.MiningFiesta.instance.isActive() && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
             for(Object key : BoxPlugin.instance.getConfig().getConfigurationSection("experience.blocks").getKeys(false).toArray()) {
                 Material validBLock = Material.getMaterial(((String) key).toUpperCase(Locale.ROOT));
                 if (validBLock == e.getBlockState().getType()) {
@@ -817,7 +827,7 @@ public class Listeners implements Listener {
             }
 
             for (AetherEventsManager.Event event : AetherEventsManager.Event.getEvents()) {
-                if (event.instance.isActive()) {
+                if (event.instance.isActive() && !BoxPlugin.instance.getCurseManager().hasCurse(p)) {
                     event.instance.onRespawn(e);
                 }
             }
@@ -847,6 +857,7 @@ public class Listeners implements Listener {
             Player p = e.getPlayer();
             RegionManager regionManager = WorldGuard.getInstance().getPlatform().getRegionContainer().get(BukkitAdapter.adapt(p.getWorld()));
             if (regionManager == null) {
+                e.setKeepInventory(true);
                 return;
             }
             ApplicableRegionSet regions = regionManager.getApplicableRegions(BukkitAdapter.asBlockVector(p.getLocation()));
@@ -856,11 +867,13 @@ public class Listeners implements Listener {
                     if(BoxPlugin.instance.getAetherEventsManager().isOptIn(target) || BoxPlugin.instance.getAetherEventsManager().isOptIn(cause)){
                         target.sendMessage(ChatColor.GREEN + "You were killed during a dangerous event, so you lost no items.");
                         cause.sendMessage(ChatColor.RED + "You killed a player during a dangerous event, so they lost no items.");
+                        e.setKeepInventory(true);
                         return;
                     }
                 }
                 if(cause == null){
                     target.sendMessage(ChatColor.GREEN + "You were killed during a dangerous event, so you lost no items.");
+                    e.setKeepInventory(true);
                     return;
                 }
             }
@@ -882,6 +895,9 @@ public class Listeners implements Listener {
 //            target.sendMessage(ChatColor.RED + "You lost 10% of your items from dying to a non-player!");
 //            BoxPlugin.instance.getGhostTokenManager().onPostDeath(e.getDrops(), e.getEntity());
             BoxPlugin.instance.getCurseManager().setCurse(target, target.getLocation());
+            if(BoxPlugin.instance.getPolyMoprhManager().isPolyed(target)){
+                target.getPersistentDataContainer().set(BoxPlugin.instance.getPolyMoprhManager().getPolyDeathKey(), PersistentDataType.BOOLEAN, true);
+            }
             return;
         }
 
@@ -1049,8 +1065,8 @@ public class Listeners implements Listener {
 
     @EventHandler
     public void ItemPickup(EntityPickupItemEvent e) {
-        if(e.getEntity() instanceof Player){
-            if(AetherEventsManager.Event.CarePackage.instance.isActive()){
+        if(e.getEntity() instanceof Player p){
+            if(AetherEventsManager.Event.CarePackage.instance.isActive() && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                 AetherEventsManager.Event.CarePackage.instance.onPickup(e);
             }
         }
@@ -1065,7 +1081,7 @@ public class Listeners implements Listener {
         if(difference > 0 && !e.isMultiplierBypassed()) { // xp gain
             int toAdd;
             if(AetherEventsManager.Event.DoubleXP.instance.isActive()
-                    && BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                    && BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
 
                 toAdd = (int) (difference * multiplier * 2) - difference;
             } else {

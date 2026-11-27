@@ -55,6 +55,9 @@ public class OrbitalStrikes extends AbstractEvent{
             p.playSound(p, Sound.BLOCK_BEACON_ACTIVATE, 1f, 1f);
         }, 8L);
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        }
     }
 
     @Override
@@ -81,7 +84,7 @@ public class OrbitalStrikes extends AbstractEvent{
                 task.cancel();
             }
             for(Player p :Bukkit.getOnlinePlayers()){
-                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                     for(int j = 0; j < 3; j++){
                         //20% chance per 5 seconds
                         if(20 >= Util.getRand(100)){
@@ -113,6 +116,9 @@ public class OrbitalStrikes extends AbstractEvent{
 
     @Override
     public void eventEnd(Player p){
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
 
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1f);

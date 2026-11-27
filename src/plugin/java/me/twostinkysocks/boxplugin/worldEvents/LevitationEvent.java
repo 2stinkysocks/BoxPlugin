@@ -32,6 +32,9 @@ public class LevitationEvent extends AbstractEvent{
         p.playSound(p, Sound.ENTITY_PHANTOM_FLAP, 1f, 1.3f);
         p.playSound(p, Sound.ENTITY_PHANTOM_AMBIENT, 1f, 0.84f);
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        }
     }
 
     @Override
@@ -58,7 +61,7 @@ public class LevitationEvent extends AbstractEvent{
                 task.cancel();
             }
             for(Player p :Bukkit.getOnlinePlayers()){
-                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                     int chance = Util.getRand(100);
                     if(chance < 5){
                         p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 20, 20, false, false));
@@ -71,6 +74,10 @@ public class LevitationEvent extends AbstractEvent{
     }
     @Override
     public void eventEnd(Player p){
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
+
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1f);
 

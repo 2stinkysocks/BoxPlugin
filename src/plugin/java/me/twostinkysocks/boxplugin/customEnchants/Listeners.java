@@ -51,6 +51,9 @@ public class Listeners implements Listener {
     private HashMap<UUID, Long> cooldownDivine = new HashMap<>();
     private HashMap<Pair, DamageMap> elementHashmap = new HashMap<>();
     private HashMap<UUID, Double> lifeStealTickMap = new HashMap<>();//map of healing done by a player per tick of lifesteal
+    private HashMap<Pair, Double> hpFirstHit = new HashMap<>();
+    private HashMap<UUID, Boolean> isExecuted = new HashMap<>();
+
 
     @EventHandler
     public void clearDeads(EntityDeathEvent e){
@@ -154,6 +157,9 @@ public class Listeners implements Listener {
         if (target.hasMetadata("NPC")) {
             return; // NPC (Citizens and most NPC plugins)
         }
+        if(isExecuted.get(target.getUniqueId())){
+            return;
+        }
 
         Pair playerPair = new Pair(attacker.getUniqueId(), target.getUniqueId());
 
@@ -210,15 +216,21 @@ public class Listeners implements Listener {
             elementHashmap.put(playerPair, damageMap);
         }
 
+        if(!hpFirstHit.containsKey(target.getUniqueId())){
+            hpFirstHit.put(playerPair, target.getHealth() + target.getAbsorptionAmount());
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> hpFirstHit.remove(playerPair));
+        }
+
         float damage = findCombinedDamageRecursive(playerPair, elementHashmap.get(playerPair).getListSize());
 
-        double oldHp = target.getHealth();
-        double absorbtion = target.getAbsorptionAmount();
+        double oldHp = hpFirstHit.get(target.getUniqueId());
 
-        if(damage + e.getFinalDamage() >= oldHp + absorbtion){
-            e.setDamage(100);
+        if(damage + e.getFinalDamage() >= oldHp){
+            e.setDamage(999);
             Util.debug(attacker, "Preventing double death, executing " + target.getName());
             Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
+            isExecuted.put(target.getUniqueId(), true);
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> isExecuted.remove(target.getUniqueId()));
             return;
         }
         target.damage(finalDamage, DamageSource.builder(damageType).withCausingEntity(attacker).withDirectEntity(attacker).build());
@@ -284,13 +296,17 @@ public class Listeners implements Listener {
             elementHashmap.put(playerPair, damageMap);
         }
 
+        if(!hpFirstHit.containsKey(target.getUniqueId())){
+            hpFirstHit.put(playerPair, target.getHealth() + target.getAbsorptionAmount());
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> hpFirstHit.remove(playerPair));
+        }
+
         float damage = findCombinedDamageRecursive(playerPair, elementHashmap.get(playerPair).getListSize());
 
-        double oldHp = target.getHealth();
-        double absorbtion = target.getAbsorptionAmount();
+        double oldHp = hpFirstHit.get(target.getUniqueId());
 
-        if(damage + e.getFinalDamage() >= oldHp + absorbtion){
-            e.setDamage(100);
+        if(damage + e.getFinalDamage() >= oldHp){
+            e.setDamage(999);
             Util.debug(attacker, "Preventing double death, executing " + target.getName());
             Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
             return;
@@ -429,6 +445,9 @@ public class Listeners implements Listener {
 //                }, 2L);
 //            }
             if(totalBrambleLvl > 0){//bramble logic
+                if (!(e.getDamager() instanceof LivingEntity damager)) {
+                    return;
+                }
 
                 int brambleChanceRolled = random.nextInt(100) + 1;
                 double brambleChance = BoxPlugin.instance.getEnchantBramble().getChanceFromTotalLevel(totalBrambleLvl);
@@ -471,9 +490,13 @@ public class Listeners implements Listener {
                 }
                 if(overGrowChanceRolled <= overGrowChance){
                     double ammountToHeal = (hpDiff * BoxPlugin.instance.getEnchantOvergrowth().getHealFromTotalLevel(totalOvergrowthLvl));
+                    if(!(e.getDamager() instanceof Player)){//max 15 hp on bosses
+                        ammountToHeal = Math.min(ammountToHeal, 15.0);
+                    }
                     Util.debug(p, "took " + hpDiff + " dammage, starting heal for: " + ammountToHeal);
                     int i[] = {0};
                     if(overGrowChanceRolled <= overGrowChance){// heals for a percent ofer 5 seconds
+                        double finalAmountToHeal = ammountToHeal;//ide made me do this to make it final or smth
                         Bukkit.getScheduler().runTaskTimer(BoxPlugin.instance, task -> {
                             if(task.isCancelled()) return; // just in case
                             if (!p.isOnline() || p.isDead()) {
@@ -483,8 +506,8 @@ public class Listeners implements Listener {
                             if(i[0] >= 5){
                                 task.cancel();
                             }
-                            if((p.getHealth() + (ammountToHeal/5)) < p.getMaxHealth()){
-                                p.setHealth(p.getHealth() + (ammountToHeal/5));
+                            if((p.getHealth() + (finalAmountToHeal /5)) < p.getMaxHealth()){
+                                p.setHealth(p.getHealth() + (finalAmountToHeal /5));
                             } else {
                                 p.setHealth(p.getMaxHealth());
                             }
@@ -739,6 +762,7 @@ public class Listeners implements Listener {
                                 double shockDamage = lightningDmg / (Math.min(10, nearby.size()));
                                 if(ent instanceof Player pTarget){
                                     calcAttacklessDamage(pTarget, DamageType.MAGIC, shockDamage, p, e);
+                                    pTarget.setMetadata("Electric_Hit", FMDV);
                                 } else {
                                     LivingEntity newTarget = (LivingEntity) ent;
                                     newTarget.setMetadata("AttacklessDamage", FMDV);
@@ -1175,7 +1199,9 @@ public class Listeners implements Listener {
                 int iceThornChanceRolled = random.nextInt(100) + 1;
                 double iceChance = CustomEnchantsMain.Enchant.IceThorns.instance.getChanceFromTotalLevel(iceThornLvl);
                 if(iceThornChanceRolled <= iceChance){
-                    LivingEntity attacker = (LivingEntity) e.getDamager();
+                    if (!(e.getDamager() instanceof LivingEntity attacker)) {
+                        return;
+                    }
                     if(attacker.hasMetadata("IceThorn_hit")){// prevent recussion
                         return;
                     }
@@ -1238,11 +1264,12 @@ public class Listeners implements Listener {
             Random random = new Random();
 
             if(lavaThornLvl > 0){//lava thorns logic
-
                 int lavaThornChanceRolled = random.nextInt(100) + 1;
                 double lavaChance = CustomEnchantsMain.Enchant.LavaThorns.instance.getChanceFromTotalLevel(lavaThornLvl);
                 if(lavaThornChanceRolled <= lavaChance){
-                    LivingEntity attacker = (LivingEntity) e.getDamager();
+                    if (!(e.getDamager() instanceof LivingEntity attacker)) {
+                        return;
+                    }
                     if(attacker.hasMetadata("LavaThorn_hit")){// prevent recussion
                         return;
                     }
@@ -1289,7 +1316,9 @@ public class Listeners implements Listener {
                 double godThornChance = CustomEnchantsMain.Enchant.GodThorns.instance.getChanceFromTotalLevel(godThornLvl);
                 //final damage must be more than 10% max hp && (p.getAttribute(Attribute.MAX_HEALTH).getValue() * 0.1) <= e.getFinalDamage()
                 if(godThornChanceRolled <= godThornChance && e.getDamager() instanceof LivingEntity){
-                    LivingEntity attacker = (LivingEntity) e.getDamager();
+                    if (!(e.getDamager() instanceof LivingEntity attacker)) {
+                        return;
+                    }
                     if(attacker.hasMetadata("GodThorn_hit")){// prevent recussion, we want it to actually get all sources of damage
                         return;
                     }
@@ -1414,9 +1443,40 @@ public class Listeners implements Listener {
                             }
                             sublimateDmg += magmaDmg;
                             sublimateDmg *= CustomEnchantsMain.Enchant.Brittle.instance.getLevel(mainHandItem) * 2.5;
+                            boolean cancelDmg = false;
 
-                            target.damage(sublimateDmg, DamageSource.builder(DamageType.FALLING_ANVIL).withCausingEntity(p).withDirectEntity(p).build());
-                            Util.debug(p, "dealt " + (sublimateDmg) + " bonus damage to " + target.getName());
+                            if(target instanceof Player){
+                                Pair playerPair = new Pair(p.getUniqueId(), target.getUniqueId());
+                                DamageMap damageMap;
+                                if(elementHashmap.containsKey(playerPair)){
+                                    damageMap = elementHashmap.get(playerPair);
+                                    damageMap.addDamageType(DamageType.FALLING_ANVIL);
+                                    damageMap.addAmmount(sublimateDmg);
+                                    elementHashmap.put(playerPair, damageMap);
+                                } else {
+                                    damageMap = new DamageMap();
+                                    damageMap.addDamageType(DamageType.FALLING_ANVIL);
+                                    damageMap.addAmmount(sublimateDmg);
+                                    elementHashmap.put(playerPair, damageMap);
+                                }
+
+                                float damage = findCombinedDamageRecursive(playerPair, elementHashmap.get(playerPair).getListSize());
+
+                                double oldHp = target.getHealth();
+                                double absorbtion = target.getAbsorptionAmount();
+
+                                if(damage + e.getFinalDamage() >= oldHp + absorbtion){
+                                    e.setDamage(999);
+                                    Util.debug(p, "Preventing double death, executing " + target.getName());
+                                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
+                                    cancelDmg = true;
+                                }
+                            }
+
+                            if(!cancelDmg){
+                                target.damage(sublimateDmg, DamageSource.builder(DamageType.FALLING_ANVIL).withCausingEntity(p).withDirectEntity(p).build());
+                                Util.debug(p, "dealt " + (sublimateDmg) + " bonus damage to " + target.getName());
+                            }
 
                             sublimateHitMap.remove(key);
 
@@ -1633,9 +1693,16 @@ public class Listeners implements Listener {
 
                         if((target.getHealth() >= targetMXHP/3) && (p.getHealth() >= playerMXHP/3)){
                             double blackLightDmg = target.getHealth() * 0.15;//15% current HP
-                            target.damage(blackLightDmg, DamageSource.builder(DamageType.OUT_OF_WORLD).withCausingEntity(p).withDirectEntity(p).build());
                             Util.debug(p, "Divine Darkness activated");
-                            Util.debug(p, "dealt " + (blackLightDmg) + " bonus damage to " + target.getName());
+
+                            if(target instanceof Player pTarget){
+                                calcDamage(pTarget, DamageType.OUT_OF_WORLD, blackLightDmg, p, e);
+                            } else {
+                                float attackStrength = p.getAttackCooldown();
+                                blackLightDmg *= attackStrength;
+                                target.damage(blackLightDmg, DamageSource.builder(DamageType.OUT_OF_WORLD).withCausingEntity(p).withDirectEntity(p).build());
+                                Util.debug(p, "dealt " + (blackLightDmg) + " bonus void damage to " + target.getName());
+                            }
 
                             //sfx
                             p.playSound(p.getLocation(), Sound.BLOCK_SNIFFER_EGG_CRACK, 1f, 0.5f);

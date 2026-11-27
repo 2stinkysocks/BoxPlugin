@@ -116,6 +116,9 @@ public class CreeperParade extends AbstractEvent{
             p.playSound(p, Sound.ENTITY_DRAGON_FIREBALL_EXPLODE, 0.5f, 0.75f);
         }, 18L);
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        }
     }
 
     @Override
@@ -134,7 +137,7 @@ public class CreeperParade extends AbstractEvent{
             if(i[0] >= 30 || !this.active){//5 mins
                 setActivity(false);
                 for(Player p : Bukkit.getOnlinePlayers()){//set player rankings
-                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                         playerRanks.put(p.getUniqueId(), 1);
                         updateRankings(p);
                     }
@@ -143,12 +146,15 @@ public class CreeperParade extends AbstractEvent{
                     Player p = Bukkit.getPlayer(uuid);
                     int pos = playerRanks.get(uuid);
                     eventEnd(p, pos);
+                    this.playerRanks.clear();
                 }
+                World world = Bukkit.getWorld("Xanatos");
+                world.setTime(oldTime);
                 task.cancel();
             }
             if(task.isCancelled()) return; // just in case
             for(Player p :Bukkit.getOnlinePlayers()){
-                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                     for(String name : BoxPlugin.instance.getAetherEventsManager().getConfig().getConfigurationSection("CreeperParade").getKeys(false)){
                         for(int j = 0; j < BoxPlugin.instance.getAetherEventsManager().getConfig().getInt("CreeperParade." + name + ".amountPerPlayer"); j++){
                             spawnMobs(p.getLocation(), 0, p, name);
@@ -162,8 +168,6 @@ public class CreeperParade extends AbstractEvent{
     }
 
     public void eventEnd(Player p, int pos){
-        World world = Bukkit.getWorld("Xanatos");
-        world.setTime(oldTime);
 
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1f);
@@ -228,6 +232,10 @@ public class CreeperParade extends AbstractEvent{
             player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4/events to toggle participation"));
         }
 
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
+
         if(p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos > 3){
             p.sendMessage(ChatColor.BLUE + "You have gained 1500 XP and " + ChatColor.GOLD + "" + ChatColor.BOLD + "5 Giga Coins"
                     + ChatColor.RESET + "" + ChatColor.BLUE + " for competing in the " + this.eventName + " event");
@@ -248,6 +256,5 @@ public class CreeperParade extends AbstractEvent{
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
         }
-        this.playerRanks.clear();
     }
 }

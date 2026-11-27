@@ -63,7 +63,11 @@ public class SpeedEvent extends AbstractEvent{
         p.playSound(p, Sound.ENTITY_PHANTOM_FLAP, 1f, 1.3f);
         p.playSound(p, Sound.ENTITY_PHANTOM_AMBIENT, 1f, 0.84f);
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
-        setEffects(p);
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        } else {
+            setEffects(p);
+        }
     }
 
     @Override

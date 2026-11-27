@@ -4,12 +4,8 @@ import me.twostinkysocks.boxplugin.BoxPlugin;
 import me.twostinkysocks.boxplugin.customitems.CustomItemsMain;
 import me.twostinkysocks.boxplugin.customitems.items.CustomItem;
 import me.twostinkysocks.boxplugin.manager.PerksManager;
-import org.bukkit.ChatColor;
-import org.bukkit.Material;
-import org.bukkit.Sound;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.WitherSkull;
+import org.bukkit.*;
+import org.bukkit.entity.*;
 import org.bukkit.event.block.Action;
 
 import java.math.BigDecimal;
@@ -46,7 +42,13 @@ public class WitherSkullSword extends CustomItem {
                     skull.setShooter(p);
                     skull.setDirection(p.getLocation().getDirection());
                     skull.setVelocity(p.getLocation().getDirection().normalize().multiply(3));
-                    //
+                    Bukkit.getScheduler().runTaskTimer(BoxPlugin.instance, task -> {
+                        if(task.isCancelled()) return; // just in case
+                        if(!skull.isInWorld() || skull.isDead()){
+                            task.cancel();
+                        }
+                        skull.setVelocity(p.getLocation().getDirection().normalize().multiply(3));
+                    }, 1, 1);
                     p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SHOOT, 1.0F, 1.0F);
                 } else {
                     BigDecimal bd = new BigDecimal(((double)(cooldown.get(p.getUniqueId()) - System.currentTimeMillis()))/1000.0);

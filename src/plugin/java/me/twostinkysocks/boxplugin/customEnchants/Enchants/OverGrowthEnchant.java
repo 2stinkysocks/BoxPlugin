@@ -11,7 +11,7 @@ import org.bukkit.persistence.PersistentDataType;
 public class OverGrowthEnchant extends AbstractEnchant {
     private String enchantName;
     private NamespacedKey enchantKey;
-    private final double PERCENT_HEAL_PER_LEVEL = 0.035;
+    private final double PERCENT_HEAL_PER_LEVEL = 0.03;
     private final int CHANCE_PER_LVL = 4;
     public OverGrowthEnchant() {
         setEnchantName("Overgrowth");
@@ -74,32 +74,6 @@ public class OverGrowthEnchant extends AbstractEnchant {
             return true;
         }
         return false;
-    }
-    @Override
-    public String getlvlToRoman(int level){
-        String numeral = Integer.toString(level);
-        if(level == 1){
-            numeral = "I";
-        } else if (level == 2) {
-            numeral = "II";
-        } else if (level == 3) {
-            numeral = "III";
-        } else if (level == 4) {
-            numeral = "IV";
-        } else if (level == 5) {
-            numeral = "V";
-        } else if (level == 6) {
-            numeral = "VI";
-        } else if (level == 7) {
-            numeral = "VII";
-        } else if (level == 8) {
-            numeral = "VIII";
-        } else if (level == 9) {
-            numeral = "IX";
-        } else if (level == 10) {
-            numeral = "X";
-        }
-        return numeral;
     }
     @Override
     public double getHealFromTotalLevel(int totalLvl){

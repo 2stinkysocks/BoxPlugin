@@ -105,6 +105,8 @@ public class AxeOfTheShredded extends CustomItem {
 //                (((CraftLivingEntity) damageable).getHandle()).a((new EntityDamageSource("thorns", ((CraftPlayer)p).getHandle())), 11); // same as railgun
                 damageable.damage(11, p);
                 p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.5f, 0f);
+                entity.setMetadata("AttacklessDamage", getFMDV());
+                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> entity.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                 //axe.getArmorStand().remove();
             }
         }

@@ -492,10 +492,10 @@ public class ReforgeManager {
     public ItemStack HelmetReforges(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/8;
-        int chancePerRare = 100/7;
-        int chancePerEpic = 100/9;
-        int chancePerLegendary = 1;
+        double chancePerCommon = 10.00/8.0;
+        double chancePerRare = 100.0/7.0;
+        double chancePerEpic = 100.0/9.0;
+        double chancePerLegendary = 1;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -929,10 +929,10 @@ public class ReforgeManager {
     public ItemStack ChestplateReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/8;
-        int chancePerRare = 100/6;
-        int chancePerEpic = 100/9;
-        int chancePerLegendary = 100/2;
+        double chancePerCommon = 100.0/8.0;
+        double chancePerRare = 100.0/6.0;
+        double chancePerEpic = 100.0/9.0;
+        double chancePerLegendary = 100.0/2.0;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -1361,10 +1361,10 @@ public class ReforgeManager {
     public ItemStack LeggingsReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/8;
-        int chancePerRare = 100/7;
-        int chancePerEpic = 100/10;
-        int chancePerLegendary = 100;
+        double chancePerCommon = 100.0/8.0;
+        double chancePerRare = 100.0/7.0;
+        double chancePerEpic = 100.0/10.0;
+        double chancePerLegendary = 100;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -1808,10 +1808,10 @@ public class ReforgeManager {
     public ItemStack BootsReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/9;
-        int chancePerRare = 100/7;
-        int chancePerEpic = 100/10;
-        int chancePerLegendary = 100;
+        double chancePerCommon = 100.0/9.0;
+        double chancePerRare = 100.0/7.0;
+        double chancePerEpic = 100.0/10.0;
+        double chancePerLegendary = 100;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -2272,10 +2272,10 @@ public class ReforgeManager {
     public ItemStack PickaxeReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/2;
-        int chancePerRare = 100/2;
-        int chancePerEpic = 100;
-        int chancePerLegendary = 100;
+        double chancePerCommon = 100.0/2.0;
+        double chancePerRare = 100.0/2.0;
+        double chancePerEpic = 100.0;
+        double chancePerLegendary = 100;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -2383,10 +2383,10 @@ public class ReforgeManager {
     public ItemStack AxeReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/4;
-        int chancePerRare = 100/5;
-        int chancePerEpic = 100/2;
-        int chancePerLegendary = 100/2;
+        double chancePerCommon = 100.0/4.0;
+        double chancePerRare = 100.0/5.0;
+        double chancePerEpic = 100.0/2.0;
+        double chancePerLegendary = 100.0/2.0;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -2620,10 +2620,10 @@ public class ReforgeManager {
     public ItemStack TridentReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/4;
-        int chancePerRare = 100/5;
-        int chancePerEpic = 100/3;
-        int chancePerLegendary = 100;
+        double chancePerCommon = 100.0/4.0;
+        double chancePerRare = 100.0/5.0;
+        double chancePerEpic = 100.0/3.0;
+        double chancePerLegendary = 100.0;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -2861,10 +2861,10 @@ public class ReforgeManager {
     public ItemStack BowReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/2;
-        int chancePerRare = 100/2;
-        int chancePerEpic = 100;
-        int chancePerLegendary = 100;
+        double chancePerCommon = 100.0/2.0;
+        double chancePerRare = 100.0/2.0;
+        double chancePerEpic = 100.0;
+        double chancePerLegendary = 100;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -2951,10 +2951,10 @@ public class ReforgeManager {
     public ItemStack CrossBowReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/2;
-        int chancePerRare = 100;
-        int chancePerEpic = 100;
-        int chancePerLegendary = 100;
+        double chancePerCommon = 100.0/2.0;
+        double chancePerRare = 100.0;
+        double chancePerEpic = 100;
+        double chancePerLegendary = 100;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -3028,10 +3028,10 @@ public class ReforgeManager {
     public ItemStack SwordReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/5;
-        int chancePerRare = 100/5;
-        int chancePerEpic = 100/2;
-        int chancePerLegendary = 100/2;
+        double chancePerCommon = 100.0/5.0;
+        double chancePerRare = 100.0/5.0;
+        double chancePerEpic = 100.0/2.0;
+        double chancePerLegendary = 100/2;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;
@@ -3290,10 +3290,10 @@ public class ReforgeManager {
     public ItemStack MaceReforge(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        int chancePerCommon = 100/4;
-        int chancePerRare = 100/4;
-        int chancePerEpic = 100/2;
-        int chancePerLegendary = 100/2;
+        double chancePerCommon = 100.0/4.0;
+        double chancePerRare = 100.0/4.0;
+        double chancePerEpic = 100.0/2.0;
+        double chancePerLegendary = 100.0/2.0;
 
         int rarityChance = random.nextInt(100) + 1;
         int reforgeChoiceChance1 = random.nextInt(100) + 1;

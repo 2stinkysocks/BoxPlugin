@@ -260,6 +260,8 @@ public class AugmentedRailgun extends CustomItem {
                     Util.hitThroughShield(p, (HumanEntity) d, 100, 30);
                 } else {
                     d.damage(100, p);
+                    d.setMetadata("AttacklessDamage", getFMDV());
+                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> d.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                 }
             }
         }, 15);

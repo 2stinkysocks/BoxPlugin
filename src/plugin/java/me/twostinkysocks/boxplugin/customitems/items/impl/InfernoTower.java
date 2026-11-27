@@ -110,6 +110,8 @@ public class InfernoTower extends CustomItem {
                     } else {
                         dmg.damage(damage*2, p);
                     }
+                    dmg.setMetadata("AttacklessDamage", getFMDV());
+                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> dmg.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                 } else {
                     j++;
                 }

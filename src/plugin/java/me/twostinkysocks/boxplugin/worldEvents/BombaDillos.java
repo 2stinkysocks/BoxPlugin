@@ -109,6 +109,9 @@ public class BombaDillos extends AbstractEvent{
             p.sendMessage(ChatColor.RED + "You need to be at least level " + this.levelReq + " to participate in this event :(");
         }
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        }
     }
 
     @Override
@@ -127,7 +130,7 @@ public class BombaDillos extends AbstractEvent{
             if(i[0] >= 15 || !this.active){//3.75 mins
                 setActivity(false);
                 for(Player p : Bukkit.getOnlinePlayers()){//set player rankings
-                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && BoxPlugin.instance.getXpManager().getLevel(p) >= this.levelReq){
+                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && BoxPlugin.instance.getXpManager().getLevel(p) >= this.levelReq && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                         playerRanks.put(p.getUniqueId(), 1);
                         updateRankings(p);
                     }
@@ -137,11 +140,12 @@ public class BombaDillos extends AbstractEvent{
                     int pos = playerRanks.get(uuid);
                     eventEnd(p, pos);
                 }
+                this.playerRanks.clear();
                 task.cancel();
             }
             if(task.isCancelled()) return; // just in case
             for(Player p :Bukkit.getOnlinePlayers()){
-                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && BoxPlugin.instance.getXpManager().getLevel(p) >= this.levelReq){
+                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && BoxPlugin.instance.getXpManager().getLevel(p) >= this.levelReq && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                     for(String name : BoxPlugin.instance.getAetherEventsManager().getConfig().getConfigurationSection("BombadilloExtravaganza").getKeys(false)){
                         for(int j = 0; j < BoxPlugin.instance.getAetherEventsManager().getConfig().getInt("BombadilloExtravaganza." + name + ".amountPerPlayer"); j++){
                             spawnMobs(p.getLocation(), 0, p, name);
@@ -218,6 +222,10 @@ public class BombaDillos extends AbstractEvent{
             player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4/events to toggle participation"));
         }
 
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
+
         if (p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos > 3) {
             p.sendMessage(ChatColor.BLUE + "You have gained 2000 XP and " + ChatColor.GOLD + "" + ChatColor.BOLD + "5 Giga Coins"
                     + ChatColor.RESET + "" + ChatColor.BLUE + " for competing in the " + this.eventName + " event");
@@ -238,6 +246,5 @@ public class BombaDillos extends AbstractEvent{
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
         }
-        this.playerRanks.clear();
     }
 }

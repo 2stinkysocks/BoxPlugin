@@ -265,6 +265,9 @@ public class VoidRailgun extends CustomItem {
                         voidDmg *= (BoxPlugin.instance.getIceBornEnchant().getDamageAmpFromTotalLevel(totalVoidBornLvl));
                     }
                     d.damage(40, p);
+                    d.damage(100, p);
+                    d.setMetadata("AttacklessDamage", getFMDV());
+                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> d.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                     LivingEntity e = null;
                     if (d instanceof LivingEntity) {
                         e = (LivingEntity) d;

@@ -15,6 +15,7 @@ import me.twostinkysocks.boxplugin.ItemModification.ItemPopper;
 import me.twostinkysocks.boxplugin.ItemModification.RegisteredItem;
 import me.twostinkysocks.boxplugin.MythicMobsExpansion.EvokerCastMechanic;
 import me.twostinkysocks.boxplugin.MythicMobsExpansion.PolyMoprhMechanic;
+import me.twostinkysocks.boxplugin.MythicMobsExpansion.PolyMorphManager;
 import me.twostinkysocks.boxplugin.compressor.Compressor;
 import me.twostinkysocks.boxplugin.customEnchants.CustomEnchantsMain;
 import me.twostinkysocks.boxplugin.customEnchants.Enchants.*;
@@ -119,6 +120,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
     private CurseManager curseManager;
     private ElementalUIManager elementManager;
     private ItemFilterManager itemFilterManager;
+    private PolyMorphManager polyMoprhManager;
 
     private Economy econ = null;
 
@@ -228,6 +230,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         curseManager = new CurseManager();
         elementManager = new ElementalUIManager();
         aetherEventsManager = new AetherEventsManager();
+        polyMoprhManager = new PolyMorphManager();
 
         excellentCrates = (CratesPlugin) getServer().getPluginManager().getPlugin("ExcellentCrates");
         keyManager = excellentCrates.getKeyManager();
@@ -483,6 +486,10 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
 
     public AetherEventsManager getAetherEventsManager(){
         return aetherEventsManager;
+    }
+
+    public PolyMorphManager getPolyMoprhManager(){
+        return polyMoprhManager;
     }
 
     public LotteryManager getLotteryManager() {

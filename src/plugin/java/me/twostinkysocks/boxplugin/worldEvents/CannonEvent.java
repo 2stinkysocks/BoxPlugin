@@ -68,7 +68,11 @@ public class CannonEvent extends AbstractEvent {
         p.playSound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 2f);
         p.playSound(p, Sound.ITEM_BOTTLE_FILL_DRAGONBREATH, 1f, 1f);
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
-        setEffects(p);
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        } else {
+            setEffects(p);
+        }
     }
 
     @Override

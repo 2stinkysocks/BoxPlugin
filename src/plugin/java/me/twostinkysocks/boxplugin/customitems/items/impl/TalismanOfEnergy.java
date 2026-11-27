@@ -101,6 +101,8 @@ public class TalismanOfEnergy extends CustomItem {
             Preconditions.checkState(!nmsEntity.generation, "Cannot damage entity during world generation");
             DamageSource reason = nmsEntity.damageSources().playerAttack(((CraftHumanEntity)e.getDamager()).getHandle()); // DamageSource.playerAttack()
             nmsEntity.invulnerableTime = 0; // set no damage ticks to 0
+            e.getEntity().setMetadata("AttacklessDamage", getFMDV());
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> e.getEntity().removeMetadata("AttacklessDamage", BoxPlugin.instance));
 //            System.out.println(avg);
             if(e.getEntity() instanceof Player && ((Player) e.getEntity()).isBlocking()) {
                 ((Player) e.getEntity()).setCooldown(Material.SHIELD, 30);

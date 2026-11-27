@@ -121,6 +121,9 @@ public class WardenFiesta extends AbstractEvent{
             p.sendMessage(ChatColor.RED + "You need to be at least level " + this.levelReq + " to participate in this event :(");
         }
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        }
     }
 
     @Override
@@ -144,11 +147,13 @@ public class WardenFiesta extends AbstractEvent{
                         eventEnd(p);
                     }
                 }
+                World world = Bukkit.getWorld("Xanatos");
+                world.setTime(oldTime);
                 task.cancel();
             }
             if(task.isCancelled()) return; // just in case
             for(Player p :Bukkit.getOnlinePlayers()){
-                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && BoxPlugin.instance.getXpManager().getLevel(p) >= this.levelReq){
+                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && BoxPlugin.instance.getXpManager().getLevel(p) >= this.levelReq && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                     for(String name : BoxPlugin.instance.getAetherEventsManager().getConfig().getConfigurationSection("wardenFiesta").getKeys(false)){
                         for(int j = 0; j < BoxPlugin.instance.getAetherEventsManager().getConfig().getInt("wardenFiesta." + name + ".amountPerPlayer"); j++){
                             spawnMobs(p.getLocation(), 0, p, name);
@@ -163,8 +168,9 @@ public class WardenFiesta extends AbstractEvent{
 
     @Override
     public void eventEnd(Player p){
-        World world = Bukkit.getWorld("Xanatos");
-        world.setTime(oldTime);
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
 
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1f);

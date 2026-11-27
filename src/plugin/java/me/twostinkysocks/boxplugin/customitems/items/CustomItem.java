@@ -11,6 +11,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.List;
@@ -35,6 +36,7 @@ public abstract class CustomItem {
     private Consumer<EntityResurrectEvent> totemUse;
     private Consumer<PlayerDeathEvent> playerDeath;
     private boolean canOveride;
+    private final FixedMetadataValue FMDV = new FixedMetadataValue(BoxPlugin.instance, true);
 
     public CustomItem(String name, String itemId, Material material, CustomItemsMain plugin, boolean overideCurse, String...lore) {
         this.name = name;
@@ -70,6 +72,10 @@ public abstract class CustomItem {
 
     public String getItemId() {
         return itemId;
+    }
+
+    public FixedMetadataValue getFMDV(){
+        return this.FMDV;
     }
 
     public void setClick(BiConsumer<PlayerInteractEvent, Action> toRun) {

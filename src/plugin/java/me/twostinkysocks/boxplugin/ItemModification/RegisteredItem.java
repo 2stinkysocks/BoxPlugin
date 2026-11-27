@@ -265,7 +265,7 @@ public class RegisteredItem {
             numLives = BoxPlugin.instance.getItemLivesManager().getLives(item);
         }
 
-        if(itemMeta.getPersistentDataContainer().getOrDefault(keyReskin, PersistentDataType.BOOLEAN, true)){//if reskinned then save its reskin data to re apply after
+        if(itemMeta.getPersistentDataContainer().getOrDefault(keyReskin, PersistentDataType.BOOLEAN, false)){//if reskinned then save its reskin data to re apply after
             this.name = itemMeta.getDisplayName();
             this.itemModel = item.getType();
             isReskinned = true;

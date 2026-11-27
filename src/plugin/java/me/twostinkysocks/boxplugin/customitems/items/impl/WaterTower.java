@@ -104,6 +104,9 @@ public class WaterTower extends CustomItem {
                     } else {
                         dmg.damage(damage*2, p);
                     }
+                    dmg.damage(100, p);
+                    dmg.setMetadata("AttacklessDamage", getFMDV());
+                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> dmg.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                 } else {
                     j++;
                 }

@@ -32,6 +32,9 @@ public class CurseManager {
     private final NamespacedKey oldMegaPerksKey = new NamespacedKey(BoxPlugin.instance, "old_megaperks");
 
     public void removePerksExtraPerks(Player p) {
+        if (BoxPlugin.instance.getPolyMoprhManager().isPolyed(p)) {
+            return;
+        }
         //save all selected perks to re-equip later
         if(!BoxPlugin.instance.getPerksManager().getSelectedPerks(p).isEmpty()){
             List<PerksManager.Perk> currentPerks = BoxPlugin.instance.getPerksManager().getSelectedPerks(p);
@@ -54,11 +57,12 @@ public class CurseManager {
             }
             p.getPersistentDataContainer().remove(new NamespacedKey(BoxPlugin.instance, "selected_perks"));
         } else {//let them keep one
-            for(PerksManager.Perk perk : BoxPlugin.instance.getPerksManager().getSelectedPerks(p)) {
-                if(perk != null) {
-                    perk.instance.onUnequip(p);
-                }
+            List<PerksManager.Perk> currentPerks = BoxPlugin.instance.getPerksManager().getSelectedPerks(p);
+            for (int i = 1; i < currentPerks.size(); i++) {
+                currentPerks.get(i).instance.onUnequip(p);
             }
+
+            BoxPlugin.instance.getPerksManager().setSelectedPerks(p, new ArrayList<>(currentPerks.subList(0, Math.min(1, currentPerks.size()))));
 
 //            BoxPlugin.instance.getPerksManager().setSelectedPerks(p, currentPerks); idk why i added this
 //            BoxPlugin.instance.getPerksManager().setSelectedMegaPerks(p, currentMegaPerks);
@@ -124,6 +128,32 @@ public class CurseManager {
                 "your soul was dropped at " + ChatColor.GREEN + (int) deathLoc.getX() + " " + (int) deathLoc.getY() + " " + (int) deathLoc.getZ() + ChatColor.RED + " vist " +
                 ChatColor.LIGHT_PURPLE + ChatColor.BOLD + "Aurora " + ChatColor.RESET + ChatColor.RED + "in the witch hut to lift the curse! use /curses for more info");
     }
+
+    public void setMinimalCurse(Player p) {
+        if (hasCurse(p)) {
+            return;
+        }
+        removePerksExtraPerks(p);
+    }
+
+    public void removeMinimalCurse(Player p) {
+        if (hasCurse(p)) {
+            return;
+        }
+        if(p.getPersistentDataContainer().has(new NamespacedKey(BoxPlugin.instance, "old_perks"))) {
+            List<PerksManager.Perk> oldPerks = Arrays.stream(p.getPersistentDataContainer().get(new NamespacedKey(BoxPlugin.instance, "old_perks"),
+                    PersistentDataType.STRING).split("\n")).map(s -> PerksManager.Perk.getByName(s)).collect(Collectors.toList());
+            BoxPlugin.instance.getPerksManager().setSelectedPerks(p, oldPerks);
+            p.getPersistentDataContainer().remove(oldPerksKey);
+        }
+        if(p.getPersistentDataContainer().has(new NamespacedKey(BoxPlugin.instance, "old_megaperks"))) {
+            List<PerksManager.MegaPerk> oldMegaPerks = Arrays.stream(p.getPersistentDataContainer().get(new NamespacedKey(BoxPlugin.instance, "old_megaperks"),
+                    PersistentDataType.STRING).split("\n")).map(s -> PerksManager.MegaPerk.getByName(s)).collect(Collectors.toList());
+            BoxPlugin.instance.getPerksManager().setSelectedMegaPerks(p, oldMegaPerks);
+            p.getPersistentDataContainer().remove(oldMegaPerksKey);
+        }
+    }
+
 
     public void removeCurse(Player p) {
         if (!hasCurse(p)) {

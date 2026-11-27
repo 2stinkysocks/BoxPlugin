@@ -115,6 +115,9 @@ public class HealthPickups extends AbstractEvent{
         p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 0.95f);
         p.playSound(p, Sound.ITEM_GOAT_HORN_SOUND_1, 1f, 1.61f);
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            p.sendMessage(ChatColor.RED + "You are cursed and cannot participate in this event :(");
+        }
     }
 
     @Override
@@ -141,7 +144,7 @@ public class HealthPickups extends AbstractEvent{
                 task.cancel();
             }
             for(Player p :Bukkit.getOnlinePlayers()){
-                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
+                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                     for(int j = 0; j <= 3; j++){
                         spawnHPPickup(p.getLocation(), 0, p);
                     }
