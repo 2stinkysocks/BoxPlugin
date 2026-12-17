@@ -1,6 +1,7 @@
 package me.twostinkysocks.boxplugin.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -25,8 +26,7 @@ public class EnderDragonMixin extends Mob {
             )
     )
     private List<ServerPlayer> filterPlayers(List<ServerPlayer> players) {
-        return players.stream()
-                .filter(player -> player.level() == this.level())
-                .toList();
+        // evil one-liner
+        return players.stream().filter(player -> ((ServerLevel)player.level()).uuid.equals(((ServerLevel)this.level()).uuid)).toList();
     }
 }
