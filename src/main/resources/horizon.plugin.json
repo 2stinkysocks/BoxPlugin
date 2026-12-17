@@ -1,7 +1,7 @@
 {
   "name": "BoxPlugin",
   "version": "3.0",
-  "description": "vitero would choke on zero",
+  "description": "sogomogoid masher 2000",
   "entrypoints": [
     {
       "server_main": "me.twostinkysocks.boxplugin.ServerMain"
@@ -11,7 +11,8 @@
     }
   ],
   "authors": [
-    "2stinkysocks"
+    "2stinkysocks",
+    "Vitero"
   ],
   "load_datapack_entry": false,
   "is_hybrid": true,

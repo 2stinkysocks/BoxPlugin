@@ -166,6 +166,9 @@ commands:
   events:
     usage: /<command>
     description: opt in and opt out of events
+  aethertp:
+    usage: /<command>
+    description: tp a player with keeping velocity
 permissions:
   boxplugin.manageperks:
     default: false

@@ -48,6 +48,7 @@ import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -161,41 +162,46 @@ public class Listeners implements Listener {
         if(e.getEntity().getKiller() instanceof Player p && BoxPlugin.instance.getCurseManager().hasCurse(p)){
             return;
         }
+        if(e.getEntity().getKiller() instanceof Player p){
+            RegionManager regionManager = WorldGuard.getInstance().getPlatform().getRegionContainer().get(BukkitAdapter.adapt(p.getWorld()));
+            if (regionManager == null) {
+                return;
+            }
+            ApplicableRegionSet regions = regionManager.getApplicableRegions(BukkitAdapter.asBlockVector(p.getLocation()));
+            StateFlag.State flag = regions.queryValue(WorldGuardPlugin.inst().wrapPlayer(p), BoxPlugin.EVENT_AREA);
+            if(flag != StateFlag.State.ALLOW) {
+                return;
+            }
+        }
         //player kills warden in warden event
-        if(e.getEntityType() == EntityType.WARDEN && AetherEventsManager.Event.WardenFiesta.instance.isActive() && e.getEntity().getKiller() instanceof Player) {
-            Player p = e.getEntity().getKiller();
+        if(e.getEntityType() == EntityType.WARDEN && AetherEventsManager.Event.WardenFiesta.instance.isActive() && e.getEntity().getKiller() instanceof Player p) {
             p.getPersistentDataContainer().set(AetherEventsManager.Event.WardenFiesta.instance.getEventPDCKey(), PersistentDataType.BOOLEAN, true);
         }
         //player kills creepers in event
-        if(e.getEntityType() == EntityType.CREEPER && AetherEventsManager.Event.CreeperParade.instance.isActive() && e.getEntity().getKiller() instanceof Player) {
-            Player p = e.getEntity().getKiller();
+        if(e.getEntityType() == EntityType.CREEPER && AetherEventsManager.Event.CreeperParade.instance.isActive() && e.getEntity().getKiller() instanceof Player p) {
             NamespacedKey key = AetherEventsManager.Event.CreeperParade.instance.getEventPDCKey();
             int oldCount = p.getPersistentDataContainer().getOrDefault(key, PersistentDataType.INTEGER, 0);
             p.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, oldCount + 1);
         }
         //player kills bombadillos in event
-        if(e.getEntityType() == EntityType.ARMADILLO && AetherEventsManager.Event.BombaDillos.instance.isActive() && e.getEntity().getKiller() instanceof Player) {
-            Player p = e.getEntity().getKiller();
+        if(e.getEntityType() == EntityType.ARMADILLO && AetherEventsManager.Event.BombaDillos.instance.isActive() && e.getEntity().getKiller() instanceof Player p) {
             NamespacedKey key = AetherEventsManager.Event.BombaDillos.instance.getEventPDCKey();
             int oldCount = p.getPersistentDataContainer().getOrDefault(key, PersistentDataType.INTEGER, 0);
             p.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, oldCount + 1);
         }
         //player kills ghasts in event
-        if(e.getEntityType() == EntityType.GHAST && AetherEventsManager.Event.FiveHundyGhasts.instance.isActive() && e.getEntity().getKiller() instanceof Player) {
-            Player p = e.getEntity().getKiller();
+        if(e.getEntityType() == EntityType.GHAST && AetherEventsManager.Event.FiveHundyGhasts.instance.isActive() && e.getEntity().getKiller() instanceof Player p) {
             NamespacedKey key = AetherEventsManager.Event.FiveHundyGhasts.instance.getEventPDCKey();
             int oldCount = p.getPersistentDataContainer().getOrDefault(key, PersistentDataType.INTEGER, 0);
             p.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, oldCount + 1);
         }
         //player kills ruby robin in event
-        if(e.getEntityType() == EntityType.PARROT && AetherEventsManager.Event.RubyRobin.instance.isActive() && e.getEntity().getKiller() instanceof Player
+        if(e.getEntityType() == EntityType.PARROT && AetherEventsManager.Event.RubyRobin.instance.isActive() && e.getEntity().getKiller() instanceof Player p
         && e.getEntity().getPersistentDataContainer().getOrDefault(AetherEventsManager.Event.RubyRobin.instance.getEventMobKey(), PersistentDataType.BOOLEAN, false)) {
-            Player p = e.getEntity().getKiller();
             AetherEventsManager.Event.RubyRobin.instance.rewardPlayer(p);
         }
         //player kills player in event
-        if(e.getEntity() instanceof Player && AetherEventsManager.Event.PvpEvent.instance.isActive() && e.getEntity().getKiller() instanceof Player) {
-            Player p = e.getEntity().getKiller();
+        if(e.getEntity() instanceof Player && AetherEventsManager.Event.PvpEvent.instance.isActive() && e.getEntity().getKiller() instanceof Player p) {
             NamespacedKey key = AetherEventsManager.Event.PvpEvent.instance.getEventPDCKey();
             int oldCount = p.getPersistentDataContainer().getOrDefault(key, PersistentDataType.INTEGER, 0);
             p.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, oldCount + 1);
@@ -745,7 +751,9 @@ public class Listeners implements Listener {
     public void blockDropItem(BlockDropItemEvent e) {
         Player p = e.getPlayer();
         //prevent creating empty lists every block break
-        if(!AetherEventsManager.Event.MiningFiesta.instance.isActive() && !BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)){
+        if(!AetherEventsManager.Event.MiningFiesta.instance.isActive()
+                && !BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)
+                && !BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.SMELT)){
             return;
         }
         List<ItemStack> newDropsMagnet = new ArrayList<>();
@@ -756,26 +764,55 @@ public class Listeners implements Listener {
                 if (validBLock == e.getBlockState().getType()) {
                     for (Item drop : new ArrayList<>(e.getItems())) {
                         ItemStack item = drop.getItemStack();
-                        int doubledAmount = item.getAmount() * 2;
+                        int itemAmount = item.getAmount();
+                        int doubledAmount = itemAmount * 2;
                         int maxStackSize = item.getMaxStackSize();
-
-                        item.setAmount(Math.min(doubledAmount, maxStackSize));
-                        drop.setItemStack(item);
-
-                        doubledAmount -= item.getAmount();
-
-                        //Add overflow entities to the event
-                        while (doubledAmount > 0) {
-                            ItemStack extra = item.clone();
-                            extra.setAmount(Math.min(doubledAmount, maxStackSize));
-
-                            if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)){
-                                newDropsMagnet.add(extra);
+                        if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.SMELT)){
+                            ItemStack smelted;
+                            if(item.getType() == Material.RAW_GOLD){
+                                smelted = new ItemStack(Material.GOLD_INGOT, itemAmount);
+                            } else if(item.getType() == Material.RAW_IRON){
+                                smelted = new ItemStack(Material.IRON_INGOT, itemAmount);
+                            } else if(item.getType() == Material.RAW_COPPER){
+                                smelted = new ItemStack(Material.COPPER_INGOT, itemAmount);
                             } else {
-                                e.getBlock().getWorld().dropItem(e.getBlock().getLocation(), extra);
+                                smelted = item;
                             }
+                            smelted.setAmount(Math.min(doubledAmount, maxStackSize));
+                            drop.setItemStack(smelted);
+                            doubledAmount -= smelted.getAmount();
 
-                            doubledAmount -= extra.getAmount();
+                            //Add overflow entities to the event
+                            while (doubledAmount > 0) {
+                                ItemStack extra = smelted.clone();
+                                extra.setAmount(Math.min(doubledAmount, maxStackSize));
+
+                                if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)){
+                                    newDropsMagnet.add(extra);
+                                } else {
+                                    e.getBlock().getWorld().dropItem(e.getBlock().getLocation(), extra);
+                                }
+
+                                doubledAmount -= extra.getAmount();
+                            }
+                        } else {
+                            item.setAmount(Math.min(doubledAmount, maxStackSize));
+                            drop.setItemStack(item);
+                            doubledAmount -= item.getAmount();
+
+                            //Add overflow entities to the event
+                            while (doubledAmount > 0) {
+                                ItemStack extra = item.clone();
+                                extra.setAmount(Math.min(doubledAmount, maxStackSize));
+
+                                if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.MAGNET)){
+                                    newDropsMagnet.add(extra);
+                                } else {
+                                    e.getBlock().getWorld().dropItem(e.getBlock().getLocation(), extra);
+                                }
+
+                                doubledAmount -= extra.getAmount();
+                            }
                         }
                     }
                     break;
@@ -787,7 +824,19 @@ public class Listeners implements Listener {
             ArrayList<Material> matBlacklist = BoxPlugin.instance.getItemFilterManager().getPlayerFilters(e.getPlayer());
             for (Item droppedItem : e.getItems()) {
                 ItemStack item = droppedItem.getItemStack();
+                int itemAmount = item.getAmount();
+                if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.SMELT)){
+                    if(item.getType() == Material.RAW_GOLD){
+                        item = new ItemStack(Material.GOLD_INGOT, itemAmount);
+                    } else if(item.getType() == Material.RAW_IRON){
+                        item = new ItemStack(Material.IRON_INGOT, itemAmount);
+                    } else if(item.getType() == Material.RAW_COPPER){
+                        item = new ItemStack(Material.COPPER_INGOT, itemAmount);
+                    }
+                }
                 if (matBlacklist.contains(item.getType())) {
+                    Item drop = (Item) p.getWorld().spawnEntity(e.getBlock().getLocation(), EntityType.ITEM);
+                    drop.setItemStack(item);
                     continue;
                 }
                 newDropsMagnet.add(item);
@@ -798,6 +847,29 @@ public class Listeners implements Listener {
                 Item drop = (Item) p.getWorld().spawnEntity(e.getBlock().getLocation(), EntityType.ITEM);
                 drop.setItemStack(item);
             }
+        } else if(BoxPlugin.instance.getPerksManager().getSelectedPerks(p).contains(Perk.SMELT)){
+//            ArrayList<ItemStack> smeltedDrops = new ArrayList<>();
+
+            for (Item droppedItem : e.getItems()) {
+                ItemStack item = droppedItem.getItemStack();
+                int itemAmount = item.getAmount();
+
+                if (item.getType() == Material.RAW_GOLD) {
+                    item = new ItemStack(Material.GOLD_INGOT, itemAmount);
+                } else if (item.getType() == Material.RAW_IRON) {
+                    item = new ItemStack(Material.IRON_INGOT, itemAmount);
+                } else if (item.getType() == Material.RAW_COPPER) {
+                    item = new ItemStack(Material.COPPER_INGOT, itemAmount);
+                } else {
+                    continue;
+                }
+                droppedItem.setItemStack(item);
+            }
+//            e.getItems().clear();
+//
+//            for (ItemStack item : smeltedDrops) {
+//                p.getWorld().dropItem(e.getBlock().getLocation(), item);
+//            }
         }
     }
 
@@ -858,24 +930,40 @@ public class Listeners implements Listener {
             RegionManager regionManager = WorldGuard.getInstance().getPlatform().getRegionContainer().get(BukkitAdapter.adapt(p.getWorld()));
             if (regionManager == null) {
                 e.setKeepInventory(true);
+                e.getDrops().clear();
                 return;
             }
-            ApplicableRegionSet regions = regionManager.getApplicableRegions(BukkitAdapter.asBlockVector(p.getLocation()));
-            StateFlag.State flag = regions.queryValue(WorldGuardPlugin.inst().wrapPlayer(p), BoxPlugin.EVENT_AREA);
-            if(flag == StateFlag.State.ALLOW) {
-                if(cause != null){
-                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(target) || BoxPlugin.instance.getAetherEventsManager().isOptIn(cause)){
-                        target.sendMessage(ChatColor.GREEN + "You were killed during a dangerous event, so you lost no items.");
-                        cause.sendMessage(ChatColor.RED + "You killed a player during a dangerous event, so they lost no items.");
-                        e.setKeepInventory(true);
-                        return;
-                    }
-                }
-                if(cause == null){
+//            ApplicableRegionSet regions = regionManager.getApplicableRegions(BukkitAdapter.asBlockVector(p.getLocation()));
+//            StateFlag.State flag = regions.queryValue(WorldGuardPlugin.inst().wrapPlayer(p), BoxPlugin.EVENT_AREA);
+//            if(flag == StateFlag.State.ALLOW) {
+//                if(cause != null){
+//                    if(BoxPlugin.instance.getAetherEventsManager().isOptIn(target) || BoxPlugin.instance.getAetherEventsManager().isOptIn(cause)){
+//                        target.sendMessage(ChatColor.GREEN + "You were killed during a dangerous event, so you lost no items.");
+//                        cause.sendMessage(ChatColor.RED + "You killed a player during a dangerous event, so they lost no items.");
+//                        e.setKeepInventory(true);
+//                        return;
+//                    }
+//                }
+//                if(cause == null){
+//                    target.sendMessage(ChatColor.GREEN + "You were killed during a dangerous event, so you lost no items.");
+//                    e.setKeepInventory(true);
+//                    return;
+//                }
+//            }
+            if(cause != null){
+                if(BoxPlugin.instance.getAetherEventsManager().isOptIn(target) || BoxPlugin.instance.getAetherEventsManager().isOptIn(cause)){
                     target.sendMessage(ChatColor.GREEN + "You were killed during a dangerous event, so you lost no items.");
+                    cause.sendMessage(ChatColor.RED + "You killed a player during a dangerous event, so they lost no items.");
                     e.setKeepInventory(true);
+                    e.getDrops().clear();
                     return;
                 }
+            }
+            if(cause == null){
+                target.sendMessage(ChatColor.GREEN + "You were killed during a dangerous event, so you lost no items.");
+                e.setKeepInventory(true);
+                e.getDrops().clear();
+                return;
             }
         }
 
@@ -990,7 +1078,7 @@ public class Listeners implements Listener {
             dropChance = (dropChanceConst1)*(Math.pow((dropChanceFromGearScore/100), dropChanceConst2)) + ((1 - dropChanceConst1)*(dropChanceFromXp/100)); //big fucky formula that works in favoring gearscore
         }
 
-        double percentChance = Math.max(Math.min(0.8, dropChance), 0.05);
+        double percentChance = Math.max(Math.min(0.8, dropChance), 0.03);
         if(target.getUniqueId() == cause.getUniqueId()){
             percentChance = 0.1;
         }
@@ -1049,6 +1137,21 @@ public class Listeners implements Listener {
     public void onItemBreak(EntityDamageEvent e) {
         if(e.getEntity() instanceof Item) {
             e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onAllayHit(EntityDamageByEntityEvent e) {
+        if(e.getEntity() instanceof Allay aly && e.getDamager() instanceof Player p) {
+            RegionManager regionManager = WorldGuard.getInstance().getPlatform().getRegionContainer().get(BukkitAdapter.adapt(p.getWorld()));
+            if (regionManager == null) {
+                return;
+            }
+            ApplicableRegionSet regions = regionManager.getApplicableRegions(BukkitAdapter.asBlockVector(aly.getLocation()));
+            StateFlag.State flag = regions.queryValue(WorldGuardPlugin.inst().wrapPlayer(p), BoxPlugin.DAMAGE_ALLAY);
+            if(flag == StateFlag.State.ALLOW) {
+                e.setCancelled(false);
+            }
         }
     }
 

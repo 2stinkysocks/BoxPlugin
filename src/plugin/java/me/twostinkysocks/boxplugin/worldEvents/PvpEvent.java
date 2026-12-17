@@ -20,6 +20,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 
+import java.util.HashMap;
 import java.util.UUID;
 
 public class PvpEvent extends AbstractEvent{
@@ -60,18 +61,20 @@ public class PvpEvent extends AbstractEvent{
         setActivity(true);
 
         Bukkit.getScheduler().runTaskTimer(BoxPlugin.instance, task -> {
-            if(i[0] >= 60 || !this.active){//5 mins
+            if(i[0] >= 120 || !this.active){//10 mins
                 setActivity(false);
                 for(Player p : Bukkit.getOnlinePlayers()){//set player rankings
                     if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
                         playerRanks.put(p.getUniqueId(), 1);
                         updateRankings(p);
                     }
+                    p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4=== &2&lGladiator Hour Results! &r&4==="));
                 }
                 for(UUID uuid : playerRanks.keySet()){//set player rankings
                     Player p = Bukkit.getPlayer(uuid);
                     int pos = playerRanks.get(uuid);
                     eventEnd(p, pos);
+                    p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4/events to toggle participation"));
                 }
                 this.playerRanks.clear();
                 task.cancel();
@@ -92,9 +95,6 @@ public class PvpEvent extends AbstractEvent{
     public void eventEnd(Player p, int pos) {
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1f);
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4=== &2&lGladiator Hour Results! &r&4==="));
-        }
         if (p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos == 1) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7> &61st: &b" + p.getName()));
@@ -108,10 +108,11 @@ public class PvpEvent extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 8000);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(48);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(48, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         }
         if (p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos == 2) {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -126,10 +127,11 @@ public class PvpEvent extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 6000);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(32);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(32, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         }
         if (p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos == 3) {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -144,13 +146,11 @@ public class PvpEvent extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 4500);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(24);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
-        }
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4/events to toggle participation"));
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(24, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         }
 
         if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
@@ -165,10 +165,11 @@ public class PvpEvent extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 3500);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(16);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(16, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         } else if (pos > 3 || p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) == 0) {
             p.sendMessage(ChatColor.BLUE + "You have gained 2000 XP for surviving the " + this.eventName + " event!");
 
@@ -177,5 +178,6 @@ public class PvpEvent extends AbstractEvent{
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
         }
+        p.getPersistentDataContainer().remove(this.eventPDC);
     }
 }

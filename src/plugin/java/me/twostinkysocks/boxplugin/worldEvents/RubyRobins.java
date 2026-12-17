@@ -43,6 +43,9 @@ public class RubyRobins extends AbstractEvent{
                 Entity e = Bukkit.getEntity(uuid);
                 if(e != null){
                     e.getPersistentDataContainer().set(this.eventMobKey, PersistentDataType.BOOLEAN, true);
+                    if(xp != 0) {
+                        e.getPersistentDataContainer().set(new NamespacedKey(BoxPlugin.instance, "xp"), PersistentDataType.INTEGER, xp);
+                    }
                 }
             } else {
                 EntityType entity = EntityType.fromName(mobType);
@@ -108,8 +111,7 @@ public class RubyRobins extends AbstractEvent{
             if(task.isCancelled()) return; // just in case
             if(i[0] >= 21 || !this.active){//5 mins
                 setActivity(false);
-                for(UUID uuid : playerRanks.keySet()){//set player rankings
-                    Player p = Bukkit.getPlayer(uuid);
+                for(Player p : Bukkit.getOnlinePlayers()){//set player rankings
                     eventEnd(p);
                 }
                 task.cancel();

@@ -50,6 +50,7 @@ public class PerksManager {
         RESISTANCE(new PerkResistance()),
         REGEN(new PerkRegen()),
         STEAK(new PerkSteak()),
+        SMELT(new PerkSmelt()),
         SHULKERPEEK(new PerkShulkerPeek());
 
         public final AbstractPerk instance;
@@ -818,27 +819,29 @@ public class PerksManager {
             if (perk == Perk.SHULKERPEEK){
                 pane.addItem(item, 7, 1); // center of first row
             } else if (perk == Perk.OBSIDIAN) {
-                pane.addItem(item, 6, 1); // center of first row
+                pane.addItem(item, 8, 2); // center of first row
             } else if (perk == Perk.ROCKETS) {
                 pane.addItem(item, 5, 1); // center of first row
             } else if (perk == Perk.MAGNET) {
-                pane.addItem(item, 6, 2); // center of first row
+                pane.addItem(item, 7, 2); // center of first row
             } else if (perk == Perk.XPBOOST) {
-                pane.addItem(item, 5, 2); // center of first row
+                pane.addItem(item, 4, 2); // center of first row
             } else if (perk == Perk.SPEED) {
                 pane.addItem(item, 2, 1); // center of first row
             } else if (perk == Perk.WATER_BREATHING) {
                 pane.addItem(item, 3, 1); // center of first row
             } else if (perk == Perk.STRENGTH) {
-                pane.addItem(item, 2, 2); // center of first row
+                pane.addItem(item, 1, 2); // center of first row
             } else if (perk == Perk.HASTE) {
                 pane.addItem(item, 3, 2); // center of first row
             } else if (perk == Perk.RESISTANCE) {
                 pane.addItem(item, 1, 1); // center of first row
             } else if (perk == Perk.REGEN) {
-                pane.addItem(item, 1, 2); // center of first row
+                pane.addItem(item, 0, 2); // center of first row
             } else if (perk == Perk.STEAK) {
-                pane.addItem(item, 7, 2); // center of first row
+                pane.addItem(item, 6, 1); // center of first row
+            } else if(perk == Perk.SMELT){
+                pane.addItem(item, 5, 2);
             }
 //            int x = 0;
 //            int y = 0;

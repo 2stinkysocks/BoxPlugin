@@ -28,6 +28,7 @@ public class HealthPickups extends AbstractEvent{
     public HealthPickups() {
         this.eventName = "Care Package";
         this.active = false;
+        this.isMobEvent = true;
         this.eventPDC = new NamespacedKey(BoxPlugin.instance, "HealthPickup");
     }
 
@@ -87,7 +88,7 @@ public class HealthPickups extends AbstractEvent{
                 }
 
                 hpPickupParticles(itemEntity.getLocation());
-            }, 5L, 10L);
+            }, 5L, 20L);
         } else {
             spawnHPPickup(origin, itteration + 1, p);
         }
@@ -110,8 +111,8 @@ public class HealthPickups extends AbstractEvent{
     @Override
     public void eventIntro(Player p) {
         p.resetTitle();
-        p.sendTitle(ChatColor.GOLD + "" + ChatColor.BOLD + "" + ChatColor.UNDERLINE + "Money Rain!!!",
-                ChatColor.YELLOW + "Coins are falling from the sky!", 10, 40, 10);
+        p.sendTitle(ChatColor.GREEN + "" + ChatColor.BOLD + "" + ChatColor.UNDERLINE + "Care Packages!",
+                ChatColor.LIGHT_PURPLE + "Regen pools fall around you!", 10, 40, 10);
         p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 0.95f);
         p.playSound(p, Sound.ITEM_GOAT_HORN_SOUND_1, 1f, 1.61f);
         p.sendMessage(ChatColor.RED + "/events to not be included in future events");
@@ -134,7 +135,7 @@ public class HealthPickups extends AbstractEvent{
 
         Bukkit.getScheduler().runTaskTimer(BoxPlugin.instance, task -> {// spawn 5 coins around the player per second
             if(task.isCancelled()) return; // just in case
-            if(i[0] >= 30 || !this.active){//5 mins
+            if(i[0] >= 20 || !this.active){//5 mins
                 setActivity(false);
                 for(Player p :Bukkit.getOnlinePlayers()){
                     if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p)){
@@ -145,13 +146,13 @@ public class HealthPickups extends AbstractEvent{
             }
             for(Player p :Bukkit.getOnlinePlayers()){
                 if(BoxPlugin.instance.getAetherEventsManager().isOptIn(p) && !BoxPlugin.instance.getCurseManager().hasCurse(p)){
-                    for(int j = 0; j <= 3; j++){
+                    for(int j = 0; j <= 2; j++){
                         spawnHPPickup(p.getLocation(), 0, p);
                     }
                 }
             }
 
             i[0]++;
-        }, 1, 200);
+        }, 1,300);
     }
 }

@@ -21,6 +21,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -110,11 +111,13 @@ public class FiveHundyGhasts extends AbstractEvent{
                         playerRanks.put(p.getUniqueId(), 1);
                         updateRankings(p);
                     }
+                    p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4=== &2&lGhast Massacre Results! &r&4==="));
                 }
                 for(UUID uuid : playerRanks.keySet()){//set player rankings
                     Player p = Bukkit.getPlayer(uuid);
                     int pos = playerRanks.get(uuid);
                     eventEnd(p, pos);
+                    p.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4/events to toggle participation"));
                 }
                 this.playerRanks.clear();
                 task.cancel();
@@ -126,10 +129,7 @@ public class FiveHundyGhasts extends AbstractEvent{
     public void eventEnd(Player p, int pos){
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1f);
-        for(Player player : Bukkit.getOnlinePlayers()){
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4=== &2&lGhast Massacre Results! &r&4==="));
-        }
-        if(pos == 1){
+        if(p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos == 1){
             for(Player player : Bukkit.getOnlinePlayers()){
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7> &61st: &b" + p.getName()));
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&aWinning &6&l30 Giga Coins&r&a!"));
@@ -142,12 +142,13 @@ public class FiveHundyGhasts extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 5000);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(30);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(30, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         }
-        if(pos == 2){
+        if(p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos == 2){
             for(Player player : Bukkit.getOnlinePlayers()){
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7> &62nd: &b" + p.getName()));
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&aWinning &6&l20 Giga Coins&r&a!"));
@@ -160,12 +161,13 @@ public class FiveHundyGhasts extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 4000);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(20);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(20, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         }
-        if(pos == 3){
+        if(p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) > 0 && pos == 3){
             for(Player player : Bukkit.getOnlinePlayers()){
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7> &63rd: &b" + p.getName()));
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&aWinning &6&l10 Giga Coins&r&a!"));
@@ -178,13 +180,11 @@ public class FiveHundyGhasts extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 3000);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(10);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
-        }
-        for(Player player : Bukkit.getOnlinePlayers()){
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&4/events to toggle participation"));
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(10, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         }
 
         if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
@@ -199,10 +199,11 @@ public class FiveHundyGhasts extends AbstractEvent{
             BoxPlugin.instance.getXpManager().addXP(p, 1500);
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
-            ItemStack coins = Util.gigaCoin(5);
-            Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
-            i.setItemStack(coins);
-            p.getPersistentDataContainer().remove(this.eventPDC);
+            HashMap<Integer, ItemStack> g = p.getInventory().addItem(Util.itemArray(5, Util::gigaCoin));
+            for(ItemStack item : g.values()) {
+                Item i = (Item) p.getWorld().spawnEntity(p.getLocation(), EntityType.ITEM);
+                i.setItemStack(item);
+            }
         } else if(pos > 3 || p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0) == 0) {
             p.sendMessage(ChatColor.BLUE + "You have gained 800 XP for surviving the " + this.eventName + " event!");
 
@@ -211,5 +212,6 @@ public class FiveHundyGhasts extends AbstractEvent{
             int after = BoxPlugin.instance.getXpManager().getXP(p);
             Bukkit.getPluginManager().callEvent(new PlayerBoxXpUpdateEvent(p, before, after));
         }
+        p.getPersistentDataContainer().remove(this.eventPDC);
     }
 }

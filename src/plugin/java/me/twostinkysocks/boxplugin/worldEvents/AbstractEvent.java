@@ -14,8 +14,7 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
-import java.util.HashMap;
-import java.util.UUID;
+import java.util.*;
 
 public abstract class AbstractEvent {
     public String eventName;
@@ -26,7 +25,7 @@ public abstract class AbstractEvent {
     public boolean isMobEvent;
     public NamespacedKey eventPDC;
     public NamespacedKey eventMobKey;
-    public HashMap<UUID, Integer> playerRanks = new HashMap<>();
+    public LinkedHashMap<UUID, Integer> playerRanks = new LinkedHashMap<>();
 
     public AbstractEvent() {
         this.eventName = null;
@@ -108,25 +107,49 @@ public abstract class AbstractEvent {
 
     }
 
-    public void updateRankings(Player p){
-        int points = p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0);
+//    public void updateRankings(Player p){
+//        int points = p.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0);
+//
+//        for(UUID uuid : playerRanks.keySet()){
+//            if(uuid.equals(p.getUniqueId())){
+//                continue;
+//            }
+//            Player storedplayer = Bukkit.getPlayer(uuid);
+//            int otherPlayerPoints = storedplayer.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0);
+//            int curPlayerPos = playerRanks.get(p.getUniqueId());
+//            int otherPlayerPos = playerRanks.get(uuid);
+//            if(points > otherPlayerPoints && otherPlayerPos <= curPlayerPos){
+//                playerRanks.put(uuid, curPlayerPos + 1);
+//                playerRanks.put(p.getUniqueId(), otherPlayerPos);
+//                updateRankings(Bukkit.getPlayer(uuid));
+//            } else if(otherPlayerPos >= curPlayerPos){
+//                playerRanks.put(p.getUniqueId(), curPlayerPos + 1);
+//                updateRankings(p);
+//            }
+//        }
+//    }
 
-        for(UUID uuid : playerRanks.keySet()){
-            if(uuid == p.getUniqueId()){
-                continue;
-            }
-            Player storedplayer = Bukkit.getPlayer(uuid);
-            int otherPlayerPoints = storedplayer.getPersistentDataContainer().getOrDefault(this.eventPDC, PersistentDataType.INTEGER, 0);
-            int curPlayerPos = playerRanks.get(p.getUniqueId());
-            int otherPlayerPos = playerRanks.get(uuid);
-            if(points > otherPlayerPoints && otherPlayerPos <= curPlayerPos){
-                playerRanks.put(uuid, curPlayerPos + 1);
-                playerRanks.put(p.getUniqueId(), otherPlayerPos);
-                updateRankings(Bukkit.getPlayer(uuid));
-            } else if(otherPlayerPos >= curPlayerPos){
-                playerRanks.put(p.getUniqueId(), curPlayerPos + 1);
-                updateRankings(p);
-            }
+    public void updateRankings(Player p) {
+        if (p == null) return;
+
+        List<Map.Entry<UUID, Integer>> rankings = new ArrayList<>(playerRanks.entrySet());
+
+        Map<UUID, Integer> points = new HashMap<>();
+
+        for (Map.Entry<UUID, Integer> entry : rankings) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+
+            int score = player == null ? 0 : player.getPersistentDataContainer().getOrDefault(eventPDC, PersistentDataType.INTEGER, 0);
+
+            points.put(entry.getKey(), score);
+        }
+
+        rankings.sort((a, b) -> Integer.compare(points.get(b.getKey()), points.get(a.getKey())));
+
+        playerRanks.clear();
+
+        for (int i = 0; i < rankings.size(); i++) {
+            playerRanks.put(rankings.get(i).getKey(), i + 1);
         }
     }
 

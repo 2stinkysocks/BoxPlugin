@@ -15,6 +15,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.Vector;
@@ -26,6 +27,7 @@ import java.util.stream.Collectors;
 
 public class Listeners implements Listener {
     private ArrayList<CustomItem> items;
+    private final FixedMetadataValue FMDV = new FixedMetadataValue(BoxPlugin.instance, true);
 
     double finalDamage;
 
@@ -261,6 +263,7 @@ public class Listeners implements Listener {
                     if(!(entity instanceof ArmorStand) && !(entity instanceof ItemFrame) && !(entity instanceof FallingBlock) && !damaged.contains(entity.getUniqueId()) && entity.getLocation().distance(location) <= i.get()) {
                         damaged.add(entity.getUniqueId());
                         damage = entity.getHealth();
+                        entity.setMetadata("AttacklessDamage", FMDV);
                         if(entity instanceof Player && ((Player) entity).isBlocking()) {
                             ((Player) entity).setCooldown(Material.SHIELD, 30);
                         }
@@ -274,6 +277,7 @@ public class Listeners implements Listener {
                         }
                         damage = damage - entity.getHealth();
                         finalDamage += damage;
+                        Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> entity.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                     }
                 }
 

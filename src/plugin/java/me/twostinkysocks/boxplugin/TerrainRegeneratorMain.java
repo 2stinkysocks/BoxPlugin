@@ -15,6 +15,7 @@ import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import io.lumine.mythic.bukkit.MythicBukkit;
 import io.lumine.mythic.core.mobs.ActiveMob;
+import me.twostinkysocks.boxplugin.customEnchants.Listeners;
 import me.twostinkysocks.boxplugin.util.MythicMobsIntegration;
 import me.twostinkysocks.boxplugin.util.Util;
 import net.minecraft.nbt.CompoundTag;
@@ -58,6 +59,7 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
     private HashMap<Long, UUID> timeParis;
     private HashMap<String, HashMap<Long, UUID>> spawnedEntities;
     private HashMap<UUID, Integer> skippedMobs;
+    private HashMap<UUID, UUID> riderMountMap = new HashMap<>();
 
     private YamlConfiguration config;
 
@@ -108,6 +110,9 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
             for(World world : Bukkit.getWorlds()) {
                 for(Entity e : world.getEntities()) {
                     if(e.getPersistentDataContainer().has(new NamespacedKey(BoxPlugin.instance, "respawningmob"), PersistentDataType.INTEGER) && e.getPersistentDataContainer().get(new NamespacedKey(BoxPlugin.instance, "respawningmob"), PersistentDataType.INTEGER) == 1) {
+                        if(e.getVehicle() != null && e.getVehicle() instanceof LivingEntity mount){
+                            mount.remove();
+                        }
                         e.remove();
                     }
                 }
@@ -291,23 +296,38 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
                     LivingEntity curMob = (LivingEntity) Bukkit.getEntity(uuid);
                     //if the mob took more than 5% max hp damage
                     double maxHp = curMob.getAttribute(Attribute.MAX_HEALTH).getValue();
-                    if((maxHp - maxHp * 0.05) > curMob.getHealth()){
+                    if((maxHp - (maxHp * 0.05)) > curMob.getHealth()){
                         if(skippedMobs != null && skippedMobs.containsKey(uuid)){
                             skippedMobs.put(uuid, skippedMobs.get(uuid) + 1);
                         } else {
                             skippedMobs.put(uuid, 1);
                         }
-                        if(skippedMobs.get(uuid) < 2){
+                        if(skippedMobs.get(uuid) < 4){
                             return;
                         }
-                        //if the value gets to 3, (skipped 2 times) remove it and continue to remove
+                        //if the value gets to 5, (skipped 4 times) remove it and continue to remove
                         skippedMobs.remove(uuid);
                     }
+                    //despawn the mob
                     if(this.config.isSet("entities." + name + ".isMythic") && this.config.getBoolean("entities." + name + ".isMythic")) {
                         // reduce memory usage hopefully
-                        ActiveMob am = ((MythicBukkit)Bukkit.getPluginManager().getPlugin("MythicMobs")).getMobManager().getMythicMobInstance(Bukkit.getEntity(uuid));
-                        ((MythicBukkit)Bukkit.getPluginManager().getPlugin("MythicMobs")).getMobManager().unregisterActiveMob(am);
+                        ActiveMob am = ((MythicBukkit) Objects.requireNonNull(Bukkit.getPluginManager().getPlugin("MythicMobs"))).getMobManager().getMythicMobInstance(Bukkit.getEntity(uuid));
+                        ((MythicBukkit) Objects.requireNonNull(Bukkit.getPluginManager().getPlugin("MythicMobs"))).getMobManager().unregisterActiveMob(am);
                         am.setDespawned();
+                        if(riderMountMap.getOrDefault(uuid, null) != null){
+                            UUID mountID = riderMountMap.get(uuid);
+                            Entity mount = Bukkit.getEntity(mountID);
+                            if(mount != null){
+                                am = ((MythicBukkit) Objects.requireNonNull(Bukkit.getPluginManager().getPlugin("MythicMobs"))).getMobManager().getMythicMobInstance(Bukkit.getEntity(mountID));
+                                if(am != null){
+                                    ((MythicBukkit) Objects.requireNonNull(Bukkit.getPluginManager().getPlugin("MythicMobs"))).getMobManager().unregisterActiveMob(am);
+                                    am.setDespawned();
+                                }
+                                mount.remove();
+                                riderMountMap.remove(uuid);
+                            }
+                            riderMountMap.remove(uuid);
+                        }
                     }
                     Objects.requireNonNull(Bukkit.getEntity(uuid)).remove();
                 }
@@ -329,6 +349,14 @@ public final class TerrainRegeneratorMain implements Listener, CommandExecutor, 
                 spawnedEntities.put(name, new HashMap<>());
             }
             spawnedEntities.get(name).put(curTime, uuid);
+
+            //check its mount
+            Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, () -> {
+                if(mythicEntity.getVehicle() != null && mythicEntity.getVehicle() instanceof Entity e){
+                    UUID mountID = e.getUniqueId();
+                    riderMountMap.put(uuid, mountID);
+                }
+            }, 10L);
         } else {
             CraftEntity e = (CraftEntity) Bukkit.getWorld(this.config.getString("entities." + name + ".world")).spawnEntity(loc, entityType);
             if(!spawnedEntities.containsKey(name) && this.config.getBoolean("entities." + name + ".kill-existing")) {

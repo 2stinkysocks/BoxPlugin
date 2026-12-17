@@ -492,7 +492,7 @@ public class ReforgeManager {
     public ItemStack HelmetReforges(ItemStack item, Player p, int reRollChance){
         Random random = new Random();
 
-        double chancePerCommon = 10.00/8.0;
+        double chancePerCommon = 100.0/8.0;
         double chancePerRare = 100.0/7.0;
         double chancePerEpic = 100.0/9.0;
         double chancePerLegendary = 1;

@@ -4,22 +4,23 @@ import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.world.World;
 import com.sk89q.worldguard.WorldGuard;
+import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import com.sk89q.worldguard.protection.flags.StateFlag;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.regions.RegionContainer;
+import com.sk89q.worldguard.protection.regions.RegionQuery;
 import me.twostinkysocks.boxplugin.BoxPlugin;
-import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.Location;
+import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Vector;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.*;
 
 public class worldGuardUtil {
 
@@ -96,6 +97,23 @@ public class worldGuardUtil {
         RegionContainer container = WorldGuard.getInstance().getPlatform().getRegionContainer();
         RegionManager regions = container.get(currWorld);
         return regions;
+    }
+
+    //only pass in event mobs, or mobs you dont want to leave event areas
+    public void removeStrayMobs(Entity e) {
+        Location loc = e.getLocation();
+        RegionManager regions = getRegions();
+        ApplicableRegionSet applicableRegions = regions.getApplicableRegions(BukkitAdapter.asBlockVector(loc));
+        boolean inside = applicableRegions.queryValue(null, BoxPlugin.EVENT_AREA) == StateFlag.State.ALLOW;
+
+        if (!inside) {
+            //Mob has left the region
+            double mobHeight = e.getHeight();
+            e.getWorld().playSound(loc, Sound.PARTICLE_SOUL_ESCAPE, 1f, 1f);
+            org.bukkit.util.Vector travelDirection = new Vector(0, mobHeight+1, 0);
+            RenderUtil.renderParticleCYL(loc, travelDirection, 5, 0.5, 1, Particle.SOUL, 0.13);
+            e.remove();
+        }
     }
 
 

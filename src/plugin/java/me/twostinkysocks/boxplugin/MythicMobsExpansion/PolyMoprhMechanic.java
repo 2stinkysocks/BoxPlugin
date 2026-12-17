@@ -8,12 +8,16 @@ import io.lumine.mythic.api.skills.SkillResult;
 import io.lumine.mythic.core.skills.SkillExecutor;
 import io.lumine.mythic.core.skills.SkillMechanic;
 import me.twostinkysocks.boxplugin.BoxPlugin;
+import me.twostinkysocks.boxplugin.customEnchants.CustomEnchantsMain;
+import me.twostinkysocks.boxplugin.util.Util;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -77,6 +81,7 @@ public class PolyMoprhMechanic extends SkillMechanic implements ITargetedEntityS
             p.getPersistentDataContainer().set(this.oldHpKey, PersistentDataType.DOUBLE, curHP);
 
             p.getPersistentDataContainer().set(this.polyMorphTag, PersistentDataType.BOOLEAN, true);
+            p.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.1);
 
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "disguiseplayer " + p.getName() + " Sheep");
             p.sendTitle(ChatColor.LIGHT_PURPLE + "" + ChatColor.BOLD + "You've been POLYMORPHED", ChatColor.GRAY + "", 10, 40, 10);

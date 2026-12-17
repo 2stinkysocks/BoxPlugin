@@ -6,8 +6,10 @@ import me.twostinkysocks.boxplugin.BoxPlugin;
 import me.twostinkysocks.boxplugin.manager.PerksManager;
 import me.twostinkysocks.boxplugin.util.RenderUtil;
 import me.twostinkysocks.boxplugin.util.Util;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -17,6 +19,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.craftbukkit.damage.CraftDamageSource;
+import org.bukkit.craftbukkit.entity.CraftLivingEntity;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
@@ -24,9 +27,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
-import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.*;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
@@ -119,28 +120,28 @@ public class Listeners implements Listener {
             double finalDamage = elementHashmap.get(playerPair).getAmmount(numElementals-1);
 
             CraftPlayer cp = (CraftPlayer) target;
-            ServerPlayer nms = cp.getHandle();
+            ServerPlayer sp = cp.getHandle();
 
             CraftDamageSource source = (CraftDamageSource) DamageSource.builder(damageType).withCausingEntity(p).withDirectEntity(p).build();
 
             float damage;
             // armor + toughness
-            damage = CombatRules.getDamageAfterAbsorb(nms,
-                    (float) finalDamage, source.getHandle(), nms.getArmorValue(), (float) nms.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+            if (source.getHandle().is(DamageTypeTags.BYPASSES_ARMOR)) {
+                damage = (float) finalDamage;
+            } else {
+                damage = CombatRules.getDamageAfterAbsorb(sp, (float) finalDamage, source.getHandle(),
+                        sp.getArmorValue(), (float) sp.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+            }
 
             // enchantments (Protection etc.)
-            float prot = EnchantmentHelper.getDamageProtection(
-                    (ServerLevel) nms.level(),
-                    nms,
-                    source.getHandle()
-            );
+            float prot = EnchantmentHelper.getDamageProtection((ServerLevel) sp.level(), sp, source.getHandle());
             if (prot > 0) {
                 damage *= 1.0F - Math.min(20, prot) / 25F;
             }
 
             // resistance potion
-            if (nms.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
-                int lvl = nms.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier();
+            if (!source.getHandle().is(DamageTypeTags.BYPASSES_EFFECTS) && sp.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
+                int lvl = sp.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier();
                 damage *= (1.0F - (lvl + 1) * 0.2F);
             }
             return damage + findCombinedDamageRecursive(playerPair, numElementals-1);
@@ -149,15 +150,56 @@ public class Listeners implements Listener {
         }
     }
 
-    public void calcDamage(Player target, DamageType damageType, double ammount, Player attacker, EntityDamageByEntityEvent e){
-        float attackStrength = attacker.getAttackCooldown();
+    public float findCombinedDamageRecursiveNonPlayer(Pair playerPair, int numElementals){
+        if(numElementals == 0){
+            return 0;
+        }
+        if(elementHashmap.get(playerPair).getListSize() >= 1){
+            LivingEntity target = (LivingEntity) Bukkit.getEntity(playerPair.target);
+            Player p = Bukkit.getPlayer(playerPair.player);
+
+            DamageType damageType = elementHashmap.get(playerPair).getDamageType(numElementals-1);
+            double finalDamage = elementHashmap.get(playerPair).getAmmount(numElementals-1);
+
+            CraftLivingEntity cle = (CraftLivingEntity) target;
+            net.minecraft.world.entity.LivingEntity se = cle.getHandle();
+
+            CraftDamageSource source = (CraftDamageSource) DamageSource.builder(damageType).withCausingEntity(p).withDirectEntity(p).build();
+
+            float damage;
+            // armor + toughness
+            if (source.getHandle().is(DamageTypeTags.BYPASSES_ARMOR)) {
+                damage = (float) finalDamage;
+            } else {
+                damage = CombatRules.getDamageAfterAbsorb(se, (float) finalDamage, source.getHandle(),
+                        se.getArmorValue(), (float) se.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+            }
+
+            // enchantments (Protection etc.)
+            float prot = EnchantmentHelper.getDamageProtection((ServerLevel) se.level(), se, source.getHandle());
+            if (prot > 0) {
+                damage *= 1.0F - Math.min(20, prot) / 25F;
+            }
+
+            // resistance potion
+            if (!source.getHandle().is(DamageTypeTags.BYPASSES_EFFECTS) && se.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
+                int lvl = se.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier();
+                damage *= (1.0F - (lvl + 1) * 0.2F);
+            }
+            return damage + findCombinedDamageRecursiveNonPlayer(playerPair, numElementals-1);
+        } else {
+            return 0;
+        }
+    }
+
+    public void calcDamage(Player target, DamageType damageType, double ammount, Player attacker, EntityDamageByEntityEvent e, float attackStrength){
         int elementMult = 0;
         int resistMult = 0;
 
         if (target.hasMetadata("NPC")) {
             return; // NPC (Citizens and most NPC plugins)
         }
-        if(isExecuted.get(target.getUniqueId())){
+        if(Boolean.TRUE.equals(isExecuted.get(target.getUniqueId()))){
             return;
         }
 
@@ -201,7 +243,6 @@ public class Listeners implements Listener {
             return;
         }
         finalDamage = finalDamage * attackStrength;
-        Util.debug(attacker, "dealt " + (finalDamage) + " bonus damage to " + target.getName());
 
         DamageMap damageMap;
         if(elementHashmap.containsKey(playerPair)){
@@ -216,14 +257,14 @@ public class Listeners implements Listener {
             elementHashmap.put(playerPair, damageMap);
         }
 
-        if(!hpFirstHit.containsKey(target.getUniqueId())){
+        if(!hpFirstHit.containsKey(playerPair)){
             hpFirstHit.put(playerPair, target.getHealth() + target.getAbsorptionAmount());
             Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> hpFirstHit.remove(playerPair));
         }
 
         float damage = findCombinedDamageRecursive(playerPair, elementHashmap.get(playerPair).getListSize());
 
-        double oldHp = hpFirstHit.get(target.getUniqueId());
+        double oldHp = hpFirstHit.get(playerPair);
 
         if(damage + e.getFinalDamage() >= oldHp){
             e.setDamage(999);
@@ -243,6 +284,9 @@ public class Listeners implements Listener {
 
         if (target.hasMetadata("NPC")) {
             return; // NPC (Citizens and most NPC plugins)
+        }
+        if(Boolean.TRUE.equals(isExecuted.get(target.getUniqueId()))){
+            return;
         }
 
         Pair playerPair = new Pair(attacker.getUniqueId(), target.getUniqueId());
@@ -281,7 +325,6 @@ public class Listeners implements Listener {
         if(target.isBlocking()){
             return;
         }
-        Util.debug(attacker, "dealt " + (finalDamage) + " bonus damage to " + target.getName());
 
         DamageMap damageMap;
         if(elementHashmap.containsKey(playerPair)){
@@ -296,24 +339,71 @@ public class Listeners implements Listener {
             elementHashmap.put(playerPair, damageMap);
         }
 
-        if(!hpFirstHit.containsKey(target.getUniqueId())){
+        if(!hpFirstHit.containsKey(playerPair)){
             hpFirstHit.put(playerPair, target.getHealth() + target.getAbsorptionAmount());
             Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> hpFirstHit.remove(playerPair));
         }
 
         float damage = findCombinedDamageRecursive(playerPair, elementHashmap.get(playerPair).getListSize());
 
-        double oldHp = hpFirstHit.get(target.getUniqueId());
+        double oldHp = hpFirstHit.get(playerPair);
 
         if(damage + e.getFinalDamage() >= oldHp){
+            isExecuted.put(target.getUniqueId(), true);
             e.setDamage(999);
             Util.debug(attacker, "Preventing double death, executing " + target.getName());
             Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> isExecuted.remove(target.getUniqueId()));
             return;
         }
         target.setMetadata("AttacklessDamage", FMDV);
         target.damage(finalDamage, DamageSource.builder(damageType).withCausingEntity(attacker).withDirectEntity(attacker).build());
         Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+        Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
+    }
+
+    public void damageNonPlayer(LivingEntity target, DamageType damageType, double ammount, Player attacker, EntityDamageByEntityEvent e){//same as above but no attack strength
+
+        if (target.hasMetadata("NPC")) {
+            return; // NPC (Citizens and most NPC plugins)
+        }
+        if(Boolean.TRUE.equals(isExecuted.get(target.getUniqueId()))){
+            return;
+        }
+
+        Pair playerPair = new Pair(attacker.getUniqueId(), target.getUniqueId());
+
+        DamageMap damageMap;
+        if(elementHashmap.containsKey(playerPair)){
+            damageMap = elementHashmap.get(playerPair);
+            damageMap.addDamageType(damageType);
+            damageMap.addAmmount(ammount);
+            elementHashmap.put(playerPair, damageMap);
+        } else {
+            damageMap = new DamageMap();
+            damageMap.addDamageType(damageType);
+            damageMap.addAmmount(ammount);
+            elementHashmap.put(playerPair, damageMap);
+        }
+
+        if(!hpFirstHit.containsKey(playerPair)){
+            hpFirstHit.put(playerPair, target.getHealth() + target.getAbsorptionAmount());
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> hpFirstHit.remove(playerPair));
+        }
+
+        float damage = findCombinedDamageRecursiveNonPlayer(playerPair, elementHashmap.get(playerPair).getListSize());
+
+        double oldHp = hpFirstHit.get(playerPair);
+
+        if(damage + e.getFinalDamage() >= oldHp){
+            isExecuted.put(target.getUniqueId(), true);
+            target.damage(999, attacker);
+            Util.debug(attacker, "Preventing double death, executing " + target.getName());
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> isExecuted.remove(target.getUniqueId()));
+            return;
+        }
+        target.damage(ammount, DamageSource.builder(damageType).withCausingEntity(attacker).withDirectEntity(attacker).build());
         Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
     }
 
@@ -366,8 +456,64 @@ public class Listeners implements Listener {
             Util.debug(p, "Divine set bonus activated!");
         }
     }
+
     @EventHandler
-    public void entityDamageLeaf(EntityDamageByEntityEvent e){
+    public void onHit(EntityDamageByEntityEvent e){
+        if(e.getEntity() instanceof LivingEntity target && e.getDamager() instanceof Player p){
+            if(target.hasMetadata("Sword_Hit")){// prevent recussion
+                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Sword_Hit", BoxPlugin.instance));
+                return;
+            }
+            target.setMetadata("Sword_Hit", FMDV);
+            float attackStrength = p.getAttackCooldown();
+            //call all the old damage events in here instead
+            //titan first because that sets the base attack damage
+            entityDamageTitan(e, attackStrength);
+            target.setNoDamageTicks(0);
+            entityDamageLeaf(e, attackStrength);
+            target.setNoDamageTicks(0);
+            entityDamageLava(e, attackStrength);
+            target.setNoDamageTicks(0);
+            entityDamageBlackIce(e, attackStrength);
+            target.setNoDamageTicks(0);
+            entityDamageIce(e, attackStrength);
+            target.setNoDamageTicks(0);
+            entityDamageDrown(e, attackStrength);
+            target.setNoDamageTicks(0);
+            entityDamageLightning(e, attackStrength);
+            target.setNoDamageTicks(0);
+            entityDamageVoid(e, attackStrength);
+            entityDamageIceThorns(e);
+            entityDamageLavaThorns(e);
+            entityDamageGodThorns(e);
+            target.setNoDamageTicks(0);
+            entityDamageDivine(e, attackStrength);
+            //needs to happen last because it has its own execute check
+            target.setNoDamageTicks(0);
+            entityDamageBrittle(e, attackStrength);
+
+            //check overgrowth lifesteal and other cumilitive damage things after
+            LifeSteal(e);
+            if(e.getEntity() instanceof Player pTarget && e.getDamager() instanceof Player attacker){
+                Pair playerPair = new Pair(attacker.getUniqueId(), pTarget.getUniqueId());
+                if(elementHashmap.getOrDefault(playerPair, null) != null){
+                    double finalDamage = e.getFinalDamage() + findCombinedDamageRecursive(playerPair, elementHashmap.get(playerPair).getListSize());
+                    overGrowth(e, finalDamage);
+                }
+            } else {
+                overGrowth(e, e.getFinalDamage());
+            }
+            target.setNoDamageTicks(20);
+            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Sword_Hit", BoxPlugin.instance));
+        }
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent e) {
+        e.getPlayer().removeMetadata("Sword_Hit", BoxPlugin.instance);
+    }
+
+    public void entityDamageLeaf(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player && e.getEntity() instanceof LivingEntity &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             Player p = (Player) e.getDamager();
@@ -383,22 +529,19 @@ public class Listeners implements Listener {
                 return;
             }
             if(mainHandItem != null && mainHandItem.getItemMeta() != null && CustomEnchantsMain.Enchant.Prickle.instance.hasEnchant(mainHandItem)){//prickle enchant on weapon
-                if(target.hasMetadata("Prickle_Hit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
+                if(target.hasMetadata("AttacklessDamage")){// prevent recussion
                     return;
                 }
-                target.setMetadata("Prickle_Hit", FMDV);
                 int cacterLvl = CustomEnchantsMain.Enchant.Prickle.instance.getLevel(mainHandItem);
                 double cacterDmg = BoxPlugin.instance.getEnchantPrickle().getDamageFromTotalLevel(cacterLvl);
                 if(target instanceof Player pTarget){
-                    calcDamage(pTarget, DamageType.CACTUS, cacterDmg, p, e);
+                    calcDamage(pTarget, DamageType.CACTUS, cacterDmg, p, e, attackStrength);
+                    Util.debug(p, "dealt " + (cacterDmg * attackStrength) + " bonus plant damage to " + target.getName());
                 } else {
-                    float attackStrength = p.getAttackCooldown();
                     cacterDmg *= attackStrength;
-                    target.damage(cacterDmg, DamageSource.builder(DamageType.CACTUS).withCausingEntity(p).withDirectEntity(p).build());
+                    damageNonPlayer(target, DamageType.CACTUS, cacterDmg, p, e);
                     Util.debug(p, "dealt " + (cacterDmg) + " bonus plant damage to " + target.getName());
                 }
-                Bukkit.getScheduler().runTask(BoxPlugin.instance, () ->
-                        target.removeMetadata("Prickle_Hit", BoxPlugin.instance));
             }
         }
       if(e.getEntity() instanceof Player){
@@ -460,10 +603,11 @@ public class Listeners implements Listener {
                     attacker.setNoDamageTicks(0);
                     if(attacker instanceof Player pTarget){
                         calcAttacklessDamage(pTarget, DamageType.CACTUS, cacterDmg, p, e);
+                        Util.debug(p, "dealt " + (cacterDmg) + " bonus plant damage to " + attacker.getName());
                     } else {
                         attacker.setMetadata("AttacklessDamage", FMDV);
-                        attacker.damage(cacterDmg, DamageSource.builder(DamageType.CACTUS).withCausingEntity(p).withDirectEntity(p).build());
                         Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> attacker.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+                        damageNonPlayer(attacker, DamageType.CACTUS, cacterDmg, p, e);
                         Util.debug(p, "dealt " + (cacterDmg) + " bonus plant damage to " + attacker.getName());
                     }
                     attacker.setNoDamageTicks(0);
@@ -473,8 +617,7 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
-    public void overGrowth(EntityDamageByEntityEvent e){
+    public void overGrowth(EntityDamageByEntityEvent e, double hpDiff){
         if(e.getEntity() instanceof Player){
             Player p = (Player) e.getEntity();
             int totalOvergrowthLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.Overgrowth);
@@ -484,7 +627,6 @@ public class Listeners implements Listener {
             if(totalOvergrowthLvl > 0){//overgrowth logic
                 int overGrowChanceRolled = random.nextInt(100) + 1;
                 double overGrowChance = BoxPlugin.instance.getEnchantOvergrowth().getChanceFromTotalLevel(totalOvergrowthLvl);
-                double hpDiff = (e.getFinalDamage());
                 if(hpDiff >= p.getHealth()){//cancel if this hit kills you
                     return;
                 }
@@ -519,8 +661,7 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
-    public void entityDamageLava(EntityDamageByEntityEvent e){
+    public void entityDamageLava(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player && e.getEntity() instanceof LivingEntity &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             Player p = (Player) e.getDamager();
@@ -536,10 +677,9 @@ public class Listeners implements Listener {
 
             ItemStack mainHandItem = p.getItemInHand();
             if(mainHandItem != null && mainHandItem.getItemMeta() != null && CustomEnchantsMain.Enchant.Magma.instance.hasEnchant(mainHandItem)){//magma enchant on weapon
-                if(target.hasMetadata("Magma_Hit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
+                if(target.hasMetadata("AttacklessDamage")){// prevent recussion
                     return;
                 }
-                target.setMetadata("Magma_Hit", FMDV);
                 int magmaLvl = CustomEnchantsMain.Enchant.Magma.instance.getLevel(mainHandItem);
                 int totalFireBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.FireBorn);
                 double magmaDmg = CustomEnchantsMain.Enchant.Magma.instance.getDamageFromTotalLevel(magmaLvl);
@@ -547,23 +687,21 @@ public class Listeners implements Listener {
                     magmaDmg *= BoxPlugin.instance.getFireBornEnchant().getDamageAmpFromTotalLevel(totalFireBornLvl);
                 }
                 if(target instanceof Player pTarget){
-                    calcDamage(pTarget, DamageType.LAVA, magmaDmg, p, e);
+                    calcDamage(pTarget, DamageType.LAVA, magmaDmg, p, e, attackStrength);
+                    Util.debug(p, "dealt " + (magmaDmg * attackStrength) + " bonus lava damage to " + target.getName());
                 } else {
-                    float attackStrength = p.getAttackCooldown();
                     magmaDmg *= attackStrength;
-                    target.damage(magmaDmg, DamageSource.builder(DamageType.LAVA).withCausingEntity(p).withDirectEntity(p).build());
+                    damageNonPlayer(target, DamageType.LAVA, magmaDmg, p, e);
                     Util.debug(p, "dealt " + (magmaDmg) + " bonus lava damage to " + target.getName());
                 }
                 Location origin = target.getLocation().clone();
                 origin.add(0, (target.getHeight()), 0);//at head
                 RenderUtil.renderParticleOrb(origin, (int) magmaDmg, 0.2, Particle.FLAME, 0.05);
-                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Magma_Hit", BoxPlugin.instance));
             }
         }
     }
 
-    @EventHandler
-    public void entityDamageIce(EntityDamageByEntityEvent e){
+    public void entityDamageIce(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player && e.getEntity() instanceof LivingEntity &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             Player p = (Player) e.getDamager();
@@ -578,12 +716,10 @@ public class Listeners implements Listener {
             }
 
             ItemStack mainHandItem = p.getItemInHand();
-            float attackStrength = p.getAttackCooldown();
             if(mainHandItem != null && mainHandItem.getItemMeta() != null && CustomEnchantsMain.Enchant.IceAspect.instance.hasEnchant(mainHandItem)){//ice enchant on weapon
-                if(target.hasMetadata("Ice_Hit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
+                if(target.hasMetadata("AttacklessDamage")){// prevent recussion
                     return;
                 }
-                target.setMetadata("Ice_Hit", FMDV);
                 int iceLvl = CustomEnchantsMain.Enchant.IceAspect.instance.getLevel(mainHandItem);
                 int totalIceBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.IceBorn);
                 double freezeDmg = BoxPlugin.instance.getIceAspectEnchant().getDamageFromTotalLevel(iceLvl);
@@ -614,19 +750,18 @@ public class Listeners implements Listener {
                             iceData); //block type
                 }
                 if(target instanceof Player pTarget){
-                    calcDamage(pTarget, DamageType.FREEZE, freezeDmg, p, e);
+                    calcDamage(pTarget, DamageType.FREEZE, freezeDmg, p, e, attackStrength);
+                    Util.debug(p, "dealt " + (freezeDmg * attackStrength) + " bonus ice damage to " + target.getName());
                 } else {
                     freezeDmg *= attackStrength;
-                    target.damage(freezeDmg, DamageSource.builder(DamageType.FREEZE).withCausingEntity(p).withDirectEntity(p).build());
+                    damageNonPlayer(target, DamageType.FREEZE, freezeDmg, p, e);
                     Util.debug(p, "dealt " + (freezeDmg) + " bonus ice damage to " + target.getName());
                 }
-                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Ice_Hit", BoxPlugin.instance));
             }
         }
     }
 
-    @EventHandler
-    public void entityDamageDrown(EntityDamageByEntityEvent e){
+    public void entityDamageDrown(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player && e.getEntity() instanceof LivingEntity &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             Player p = (Player) e.getDamager();
@@ -640,12 +775,10 @@ public class Listeners implements Listener {
                 return;
             }
             ItemStack mainHandItem = p.getItemInHand();
-            float attackStrength = p.getAttackCooldown();
             if(mainHandItem != null && mainHandItem.getItemMeta() != null && CustomEnchantsMain.Enchant.Asphyxiate.instance.hasEnchant(mainHandItem)){//asphixiate enchant on weapon
-                if(target.hasMetadata("Drown_Hit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
+                if(target.hasMetadata("AttacklessDamage")){// prevent recussion
                     return;
                 }
-                target.setMetadata("Drown_Hit", FMDV);
                 int drownLvl = CustomEnchantsMain.Enchant.Asphyxiate.instance.getLevel(mainHandItem);
                 int totalWaterBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.WaterBorn);
                 double drownDmg = BoxPlugin.instance.getAsphyxiateEnchant().getDamageFromTotalLevel(drownLvl);
@@ -674,19 +807,18 @@ public class Listeners implements Listener {
                     drownDmg *= 1.7;
                 }
                 if(target instanceof Player pTarget){
-                    calcDamage(pTarget, DamageType.DROWN, drownDmg, p, e);
+                    calcDamage(pTarget, DamageType.DROWN, drownDmg, p, e, attackStrength);
+                    Util.debug(p, "dealt " + (drownDmg * attackStrength) + " bonus drown damage to " + target.getName());
                 } else {
                     drownDmg *= attackStrength;
-                    target.damage(drownDmg, DamageSource.builder(DamageType.DROWN).withCausingEntity(p).withDirectEntity(p).build());
+                    damageNonPlayer(target, DamageType.DROWN, drownDmg, p, e);
                     Util.debug(p, "dealt " + (drownDmg) + " bonus drown damage to " + target.getName());
                 }
-                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Drown_Hit", BoxPlugin.instance));
             }
         }
     }
 
-    @EventHandler
-    public void entityDamageLightning(EntityDamageByEntityEvent e){
+    public void entityDamageLightning(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player && e.getEntity() instanceof LivingEntity &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             Player p = (Player) e.getDamager();
@@ -702,10 +834,9 @@ public class Listeners implements Listener {
             LivingEntity target = (LivingEntity) e.getEntity();
             ItemStack mainHandItem = p.getInventory().getItemInMainHand();
             if(mainHandItem.getItemMeta() != null && CustomEnchantsMain.Enchant.Zeus.instance.hasEnchant(mainHandItem)){//zeus enchant on weapon
-                if(target.hasMetadata("Electric_Hit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
+                if(target.hasMetadata("AttacklessDamage")){// prevent recussion
                     return;
                 }
-                target.setMetadata("Electric_Hit", FMDV);
                 int zeusLvl = CustomEnchantsMain.Enchant.Zeus.instance.getLevel(mainHandItem);
                 int totalGodBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.GodBorn);
                 double defualtChance = BoxPlugin.instance.getZeusEnchant().getChanceFromTotalLevel(zeusLvl);
@@ -720,11 +851,11 @@ public class Listeners implements Listener {
                     double lightningDmg = target.getMaxHealth() * CustomEnchantsMain.Enchant.Zeus.instance.getDamageFromTotalLevel(zeusLvl);
                     lightningDmg = Math.min(lightningDmg, 175);
                     if(target instanceof Player pTarget){
-                        calcDamage(pTarget, DamageType.MAGIC, lightningDmg, p, e);
+                        calcDamage(pTarget, DamageType.MAGIC, lightningDmg, p, e, attackStrength);
+                        Util.debug(p, "dealt " + (lightningDmg * attackStrength) + " bonus lightning damage to " + target.getName());
                     } else {
-                        float attackStrength = p.getAttackCooldown();
                         lightningDmg *= attackStrength;
-                        target.damage(lightningDmg, DamageSource.builder(DamageType.MAGIC).withCausingEntity(p).withDirectEntity(p).build());
+                        damageNonPlayer(target, DamageType.MAGIC, lightningDmg, p, e);
                         Util.debug(p, "dealt " + (lightningDmg) + " bonus lightning damage to " + target.getName());
                     }
                     Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, () -> {
@@ -760,13 +891,15 @@ public class Listeners implements Listener {
                                 lightningDmg = target.getMaxHealth() * CustomEnchantsMain.Enchant.Zeus.instance.getDamageFromTotalLevel(zeusLvl);
                                 lightningDmg = Math.min(lightningDmg, 350);
                                 double shockDamage = lightningDmg / (Math.min(10, nearby.size()));
+                                shockDamage *= attackStrength;
                                 if(ent instanceof Player pTarget){
                                     calcAttacklessDamage(pTarget, DamageType.MAGIC, shockDamage, p, e);
+                                    Util.debug(p, "dealt " + (shockDamage) + " bonus lightning damage to " + pTarget.getName());
                                     pTarget.setMetadata("Electric_Hit", FMDV);
                                 } else {
                                     LivingEntity newTarget = (LivingEntity) ent;
+                                    damageNonPlayer(newTarget, DamageType.MAGIC, lightningDmg, p, e);
                                     newTarget.setMetadata("AttacklessDamage", FMDV);
-                                    newTarget.damage(shockDamage, DamageSource.builder(DamageType.MAGIC).withCausingEntity(p).withDirectEntity(p).build());
                                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> newTarget.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                                     Util.debug(p, "dealt " + (shockDamage) + " bonus lightning damage to " + newTarget.getName());
                                 }
@@ -775,13 +908,11 @@ public class Listeners implements Listener {
                         }
                     }
                 }
-                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Electric_Hit", BoxPlugin.instance));
             }
         }
     }
 
-    @EventHandler
-    public void entityDamageVoid(EntityDamageByEntityEvent e){
+    public void entityDamageVoid(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player p && e.getEntity() instanceof LivingEntity &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             LivingEntity target = (LivingEntity) e.getEntity();
@@ -795,39 +926,36 @@ public class Listeners implements Listener {
             }
             ItemStack mainHandItem = p.getItemInHand();
             if(mainHandItem != null && mainHandItem.getItemMeta() != null && CustomEnchantsMain.Enchant.VoidAspect.instance.hasEnchant(mainHandItem)){//ice enchant on weapon
-                if(target.hasMetadata("Void_Hit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
+                if(target.hasMetadata("AttacklessDamage")){// prevent recussion
                     return;
                 }
-                target.setMetadata("Void_Hit", FMDV);
                 int voidLvl = CustomEnchantsMain.Enchant.VoidAspect.instance.getLevel(mainHandItem);
                 int totalVoidBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.VoidBorn);
                 double voidDmg = BoxPlugin.instance.getVoidAspectEnchant().getDamageFromTotalLevel(voidLvl);
                 if(totalVoidBornLvl > 0){
-                    voidDmg *= BoxPlugin.instance.getIceBornEnchant().getDamageAmpFromTotalLevel(totalVoidBornLvl);
+                    voidDmg *= BoxPlugin.instance.getVoidBornEnchant().getDamageAmpFromTotalLevel(totalVoidBornLvl);
                 }
                 if(target instanceof Player pTarget){
-                    calcDamage(pTarget, DamageType.OUT_OF_WORLD, voidDmg, p, e);
+                    calcDamage(pTarget, DamageType.OUT_OF_WORLD, voidDmg, p, e, attackStrength);
+                    Util.debug(p, "dealt " + (voidDmg * attackStrength) + " bonus void damage to " + target.getName());
                 } else {
-                    float attackStrength = p.getAttackCooldown();
                     voidDmg *= attackStrength;
                     voidDmg = voidDmg * 1.1;//10% more to mobs
-                    target.damage(voidDmg, DamageSource.builder(DamageType.OUT_OF_WORLD).withCausingEntity(p).withDirectEntity(p).build());
+                    damageNonPlayer(target, DamageType.OUT_OF_WORLD, voidDmg, p, e);
                     Util.debug(p, "dealt " + (voidDmg) + " bonus void damage to " + target.getName());
                 }
-                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Void_Hit", BoxPlugin.instance));
             }
         }
     }
 
-    @EventHandler
     public void LifeSteal(EntityDamageByEntityEvent e){
-        if(e.getDamager() instanceof Player p && e.getEntity() instanceof LivingEntity &&
+        if(e.getDamager() instanceof Player p && e.getEntity() instanceof LivingEntity living &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             //P is the main player with the lifesteal weapon
             if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
                 return;
             }
-            if(p.getLocation().distance(e.getEntity().getLocation()) > 7){
+            if(living.hasMetadata("AttacklessDamage")){// prevent attackless life steal
                 return;
             }
 
@@ -846,6 +974,7 @@ public class Listeners implements Listener {
                 double lifeStealAmount = CustomEnchantsMain.Enchant.LifeSteal.instance.getEffectivnessFromTotalLvl(lifeStealLvl);
                 double healAmmount = Math.min((e.getFinalDamage() * lifeStealAmount), 5);
                 double newHeal = healAmmount + tickHeal;
+                //heal for the current ammount - amount thats already been healed
                 if(newHeal >= 5.0){
                     healAmmount = 5.0 - tickHeal;
                 }
@@ -857,8 +986,7 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
-    public void entityDamageTitan(EntityDamageByEntityEvent e){
+    public void entityDamageTitan(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player && e.getEntity() instanceof LivingEntity &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             Player p = (Player) e.getDamager();
@@ -868,10 +996,10 @@ public class Listeners implements Listener {
             }
             LivingEntity target = (LivingEntity) e.getEntity();
 
-            if(target.hasMetadata("Titan_Hit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
+            if(target.hasMetadata("AttacklessDamage")){// prevent recussion
+                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Titan_Hit", BoxPlugin.instance));
                 return;
             }
-            target.setMetadata("Titan_Hit", FMDV);
 
             if(p.getLocation().distance(e.getEntity().getLocation()) > 7){
                 return;
@@ -882,12 +1010,10 @@ public class Listeners implements Listener {
                 double titanDmgMult = CustomEnchantsMain.Enchant.Titan.instance.getDamageAmpFromTotalLevel(totalTitanLvl);
                 double titanDmg = titanDmgMult * p.getAttribute(Attribute.MAX_HEALTH).getValue();
 
-                float attackStrength = p.getAttackCooldown();
                 titanDmg *= attackStrength;
                 e.setDamage(e.getDamage() + titanDmg);
                 Util.debug(p, "dealt " + (titanDmg) + " bonus basic damage to " + target.getName());
             }
-            Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("Magma_Hit", BoxPlugin.instance));
         }
     }
 
@@ -939,10 +1065,11 @@ public class Listeners implements Listener {
                 }
                 if(target instanceof Player pTarget){
                     calcAttacklessDamage(pTarget, DamageType.DROWN, drownDmg, p, e);
+                    Util.debug(p, "dealt " + (drownDmg) + " bonus damage to " + target.getName());
                 } else {
                     target.setMetadata("AttacklessDamage", FMDV);
-                    target.damage(drownDmg, DamageSource.builder(DamageType.DROWN).withCausingEntity(p).withDirectEntity(p).build());
                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+                    damageNonPlayer(target, DamageType.DROWN, drownDmg, p, e);
                     Util.debug(p, "dealt " + (drownDmg) + " bonus damage to " + target.getName());
                 }
                 Location origin = target.getLocation().clone();
@@ -959,10 +1086,11 @@ public class Listeners implements Listener {
                 }
                 if(target instanceof Player pTarget){
                     calcAttacklessDamage(pTarget, DamageType.LAVA, magmaDmg, p, e);
+                    Util.debug(p, "dealt " + (magmaDmg) + " bonus damage to " + target.getName());
                 } else {
                     target.setMetadata("AttacklessDamage", FMDV);
-                    target.damage(magmaDmg, DamageSource.builder(DamageType.LAVA).withCausingEntity(p).withDirectEntity(p).build());
                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+                    damageNonPlayer(target, DamageType.LAVA, magmaDmg, p, e);
                     Util.debug(p, "dealt " + (magmaDmg) + " bonus damage to " + target.getName());
                 }
                 Location origin = target.getLocation().clone();
@@ -1001,10 +1129,11 @@ public class Listeners implements Listener {
                 }
                 if(target instanceof Player pTarget){
                     calcAttacklessDamage(pTarget, DamageType.FREEZE, freezeDmg, p, e);
+                    Util.debug(p, "dealt " + (freezeDmg) + " bonus damage to " + target.getName());
                 } else {
                     target.setMetadata("AttacklessDamage", FMDV);
-                    target.damage(freezeDmg, DamageSource.builder(DamageType.FREEZE).withCausingEntity(p).withDirectEntity(p).build());
                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+                    damageNonPlayer(target, DamageType.FREEZE, freezeDmg, p, e);
                     Util.debug(p, "dealt " + (freezeDmg) + " bonus damage to " + target.getName());
                 }
             }
@@ -1012,9 +1141,12 @@ public class Listeners implements Listener {
                 int cacterLvl = CustomEnchantsMain.Enchant.Prickle.instance.getLevel(tridentItem);
                 double cacterDmg = BoxPlugin.instance.getEnchantPrickle().getDamageFromTotalLevel(cacterLvl);
                 if(target instanceof Player pTarget){
-                    calcDamage(pTarget, DamageType.CACTUS, cacterDmg, p, e);
+                    calcAttacklessDamage(pTarget, DamageType.CACTUS, cacterDmg, p, e);
+                    Util.debug(p, "dealt " + (cacterDmg) + " bonus damage to " + target.getName());
                 } else {
-                    target.damage(cacterDmg, DamageSource.builder(DamageType.CACTUS).withCausingEntity(p).withDirectEntity(p).build());
+                    target.setMetadata("AttacklessDamage", FMDV);
+                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+                    damageNonPlayer(target, DamageType.CACTUS, cacterDmg, p, e);
                     Util.debug(p, "dealt " + (cacterDmg) + " bonus damage to " + target.getName());
                 }
             }
@@ -1034,10 +1166,11 @@ public class Listeners implements Listener {
                     lightningDmg = Math.min(lightningDmg, 175);
                     if(target instanceof Player pTarget){
                         calcAttacklessDamage(pTarget, DamageType.MAGIC, lightningDmg, p, e);
+                        Util.debug(p, "dealt " + (lightningDmg) + " bonus damage to " + target.getName());
                     } else {
                         target.setMetadata("AttacklessDamage", FMDV);
-                        target.damage(lightningDmg, DamageSource.builder(DamageType.MAGIC).withCausingEntity(p).withDirectEntity(p).build());
                         Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+                        damageNonPlayer(target, DamageType.MAGIC, lightningDmg, p, e);
                         Util.debug(p, "dealt " + (lightningDmg) + " bonus damage to " + target.getName());
                     }
                     Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, () -> {
@@ -1075,11 +1208,12 @@ public class Listeners implements Listener {
                                 double shockDamage = lightningDmg / (Math.min(10, nearby.size()) + 0.5);
                                 if(ent instanceof Player pTarget){
                                     calcAttacklessDamage(pTarget, DamageType.MAGIC, shockDamage, p, e);
+                                    Util.debug(p, "dealt " + (shockDamage) + " bonus damage to " + pTarget.getName());
                                 } else {
                                     LivingEntity newTarget = (LivingEntity) ent;
                                     newTarget.setMetadata("AttacklessDamage", FMDV);
-                                    newTarget.damage(shockDamage, DamageSource.builder(DamageType.MAGIC).withCausingEntity(p).withDirectEntity(p).build());
                                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> newTarget.removeMetadata("AttacklessDamage", BoxPlugin.instance));
+                                    damageNonPlayer(newTarget, DamageType.MAGIC, lightningDmg, p, e);
                                     Util.debug(p, "dealt " + (shockDamage) + " bonus damage to " + newTarget.getName());
                                 }
                             }
@@ -1093,13 +1227,14 @@ public class Listeners implements Listener {
                 int totalVoidBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.VoidBorn);
                 double voidDmg = BoxPlugin.instance.getVoidAspectEnchant().getDamageFromTotalLevel(voidLvl);
                 if(totalVoidBornLvl > 0){
-                    voidDmg *= BoxPlugin.instance.getIceBornEnchant().getDamageAmpFromTotalLevel(totalVoidBornLvl);
+                    voidDmg *= BoxPlugin.instance.getVoidBornEnchant().getDamageAmpFromTotalLevel(totalVoidBornLvl);
                 }
                 if(target instanceof Player pTarget){
                     calcAttacklessDamage(pTarget, DamageType.OUT_OF_WORLD, voidDmg, p, e);
+                    Util.debug(p, "dealt " + (voidDmg) + " bonus damage to " + target.getName());
                 } else {
                     target.setMetadata("AttacklessDamage", FMDV);
-                    target.damage(voidDmg, DamageSource.builder(DamageType.OUT_OF_WORLD).withCausingEntity(p).withDirectEntity(p).build());
+                    damageNonPlayer(target, DamageType.MAGIC, voidDmg, p, e);
                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> target.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                     Util.debug(p, "dealt " + (voidDmg) + " bonus damage to " + target.getName());
                 }
@@ -1183,7 +1318,6 @@ public class Listeners implements Listener {
         The following is logic for enchants used in the combo sets:
      */
 
-    @EventHandler
     public void entityDamageIceThorns(EntityDamageByEntityEvent e){
         if(e.getEntity() instanceof Player){
             Player p = (Player) e.getEntity();
@@ -1221,7 +1355,7 @@ public class Listeners implements Listener {
                     if(attacker.getFreezeTicks() >= 140 && attacker.getFreezeTicks() < 480){
                         iceDmg *= 1.3;
                     }
-                    if(attacker.getFreezeTicks() >= 480){
+                    if(attacker.getFreezeTicks() >= 480 && attacker.getFreezeTicks() < 640){
                         iceDmg *= 1.6;
                         Location origin = attacker.getLocation().clone();
                         origin.add(0, (attacker.getHeight() - 1), 0);//at chest
@@ -1235,12 +1369,31 @@ public class Listeners implements Listener {
                                 0.01,      // speed
                                 iceData); //block type
                     }
+                    if(attacker.getFreezeTicks() >= 640){
+                        iceDmg *= 1.9;
+                        Location origin = attacker.getLocation().clone();
+                        origin.add(0, (attacker.getHeight() - 1), 0);//at chest
+                        BlockData iceData = Material.BLUE_ICE.createBlockData();
+                        //when hitting and permaforsted (more than 640 freeze) add a more freeze ticks (33% more)
+                        int currFreezeTicks = attacker.getFreezeTicks();
+                        int freezeTicks = (int) (10 * BoxPlugin.instance.getIceBornEnchant().getStackingSpeedFromTotalLevel(totalIceBornLvl));
+                        attacker.setFreezeTicks(currFreezeTicks + freezeTicks);
+
+                        attacker.getWorld().spawnParticle(
+                                Particle.BLOCK,
+                                origin,
+                                8,        // count
+                                0.4, 0.5, 0.4, // offset (spread)
+                                0.01,      // speed
+                                iceData); //block type
+                    }
 
                     if(attacker instanceof Player pTarget){
                         calcAttacklessDamage(pTarget, DamageType.FREEZE, iceDmg, p, e);
+                        Util.debug(p, "dealt " + (iceDmg) + " bonus damage to " + attacker.getName());
                     } else {
                         attacker.setMetadata("AttacklessDamage", FMDV);
-                        attacker.damage(iceDmg, DamageSource.builder(DamageType.FREEZE).withCausingEntity(p).withDirectEntity(p).build());
+                        damageNonPlayer(attacker, DamageType.FREEZE, iceDmg, p, e);
                         Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> attacker.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                         Util.debug(p, "dealt " + (iceDmg) + " bonus damage to " + attacker.getName());
                     }
@@ -1251,7 +1404,6 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
     public void entityDamageLavaThorns(EntityDamageByEntityEvent e){
         if(e.getEntity() instanceof Player){
             Player p = (Player) e.getEntity();
@@ -1282,9 +1434,10 @@ public class Listeners implements Listener {
                     }
                     if(attacker instanceof Player pTarget){
                         calcAttacklessDamage(pTarget, DamageType.LAVA, lavaDmg, p, e);
+                        Util.debug(p, "dealt " + (lavaDmg) + " bonus damage to " + attacker.getName());
                     } else {
                         attacker.setMetadata("AttacklessDamage", FMDV);
-                        attacker.damage(lavaDmg, DamageSource.builder(DamageType.LAVA).withCausingEntity(p).withDirectEntity(p).build());
+                        damageNonPlayer(attacker, DamageType.LAVA, lavaDmg, p, e);
                         Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> attacker.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                         Util.debug(p, "dealt " + (lavaDmg) + " bonus damage to " + attacker.getName());
                     }
@@ -1298,7 +1451,6 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
     public void entityDamageGodThorns(EntityDamageByEntityEvent e){
         if(e.getEntity() instanceof Player && e.getDamager() != e.getEntity()){
             Player p = (Player) e.getEntity();
@@ -1332,9 +1484,10 @@ public class Listeners implements Listener {
 
                         if(attacker instanceof Player pTarget){
                             calcAttacklessDamage(pTarget, DamageType.MAGIC, lightningDamage, p, e);
+                            Util.debug(p, "dealt " + (lightningDamage) + " bonus damage to " + attacker.getName());
                         } else {
                             attacker.setMetadata("AttacklessDamage", FMDV);
-                            attacker.damage(lightningDamage, DamageSource.builder(DamageType.MAGIC).withCausingEntity(p).withDirectEntity(p).build());
+                            damageNonPlayer(attacker, DamageType.MAGIC, lightningDamage, p, e);
                             Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> attacker.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                             Util.debug(p, "dealt " + (lightningDamage) + " bonus damage to " + attacker.getName());
                         }
@@ -1353,8 +1506,7 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
-    public void entityDamageBrittle(EntityDamageByEntityEvent e){
+    public void entityDamageBrittle(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getEntity() instanceof LivingEntity && e.getDamager() instanceof Player &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)){
             Player p = (Player) e.getDamager();
@@ -1373,7 +1525,7 @@ public class Listeners implements Listener {
                             !p.isSprinting() &&
                             !p.isInsideVehicle() &&
                             !p.hasPotionEffect(PotionEffectType.BLINDNESS) &&
-                            p.getAttackCooldown() > 0.9;
+                            attackStrength > 0.9;
             if(!crit){
                 return;
             }
@@ -1460,12 +1612,16 @@ public class Listeners implements Listener {
                                     elementHashmap.put(playerPair, damageMap);
                                 }
 
+                                if(!hpFirstHit.containsKey(playerPair)){
+                                    hpFirstHit.put(playerPair, target.getHealth() + target.getAbsorptionAmount());
+                                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> hpFirstHit.remove(playerPair));
+                                }
+
                                 float damage = findCombinedDamageRecursive(playerPair, elementHashmap.get(playerPair).getListSize());
 
-                                double oldHp = target.getHealth();
-                                double absorbtion = target.getAbsorptionAmount();
+                                double oldHp = hpFirstHit.get(playerPair);
 
-                                if(damage + e.getFinalDamage() >= oldHp + absorbtion){
+                                if(damage + e.getFinalDamage() >= oldHp){
                                     e.setDamage(999);
                                     Util.debug(p, "Preventing double death, executing " + target.getName());
                                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> elementHashmap.remove(playerPair));
@@ -1473,7 +1629,10 @@ public class Listeners implements Listener {
                                 }
                             }
 
-                            if(!cancelDmg){
+                            if(!cancelDmg && !(target instanceof Player)){
+                                damageNonPlayer(target, DamageType.FALLING_ANVIL, sublimateDmg, p, e);
+                                Util.debug(p, "dealt " + (sublimateDmg) + " bonus damage to " + target.getName());
+                            } else if(!cancelDmg){
                                 target.damage(sublimateDmg, DamageSource.builder(DamageType.FALLING_ANVIL).withCausingEntity(p).withDirectEntity(p).build());
                                 Util.debug(p, "dealt " + (sublimateDmg) + " bonus damage to " + target.getName());
                             }
@@ -1586,9 +1745,6 @@ public class Listeners implements Listener {
                 return;
             }
 
-            if(p.getLocation().distanceSquared(target.getLocation()) > 49){
-                return;
-            }
             if(p.hasMetadata("darkFlameHit") || target.hasMetadata("AttacklessDamage")){// prevent recussion
                 return;
             }
@@ -1600,6 +1756,14 @@ public class Listeners implements Listener {
                             !p.isInsideVehicle() &&
                             !p.hasPotionEffect(PotionEffectType.BLINDNESS) &&
                             p.getAttackCooldown() > 0.9;
+            boolean goodHit = !p.hasPotionEffect(PotionEffectType.BLINDNESS) && p.getAttackCooldown() > 0.9;
+            if(goodHit && !crit){//good hits without crits slow a lil to help land crits
+                ItemStack mainHandItem = p.getInventory().getItemInMainHand();
+                if(BoxPlugin.instance.getCustomEnchantsMain().hasFullSetBonus(p, CustomEnchantsMain.Enchant.EventHorizon) && mainHandItem.getItemMeta() != null &&
+                        CustomEnchantsMain.Enchant.DarkFlame.instance.hasEnchant(mainHandItem)) {//dark flame logic for simple hit
+                    target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 10, 0, true, false));
+                }
+            }
             if(!crit){
                 Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> p.removeMetadata("darkFlameHit", BoxPlugin.instance));
                 return;
@@ -1641,8 +1805,7 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
-    public void entityDamageDivine(EntityDamageByEntityEvent e){
+    public void entityDamageDivine(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getEntity() instanceof LivingEntity && e.getDamager() instanceof Player &&
                 (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)){
             Player p = (Player) e.getDamager();
@@ -1655,7 +1818,7 @@ public class Listeners implements Listener {
             if(p.getLocation().distanceSquared(target.getLocation()) > 49){
                 return;
             }
-            boolean goodHit = !p.hasPotionEffect(PotionEffectType.BLINDNESS) && p.getAttackCooldown() > 0.9;
+            boolean goodHit = !p.hasPotionEffect(PotionEffectType.BLINDNESS) && attackStrength > 0.9;
             if(!goodHit){
                 return;
             }
@@ -1686,21 +1849,23 @@ public class Listeners implements Listener {
                     double hit1 = (double) hitTimes.get(hitTimes.size() - 1) / 1000;
                     double hit3 = (double) hitTimes.get(hitTimes.size() - 3) / 1000;
 
-                    if (hit1 - hit3 <= 4) {//all 3 hits happened in the last 4 seconds
+                    if (hit1 - hit3 <= 3) {//all 3 hits happened in the last 3 seconds
 
                         double targetMXHP = target.getAttribute(Attribute.MAX_HEALTH).getValue();
                         double playerMXHP = p.getAttribute(Attribute.MAX_HEALTH).getValue();
 
                         if((target.getHealth() >= targetMXHP/3) && (p.getHealth() >= playerMXHP/3)){
-                            double blackLightDmg = target.getHealth() * 0.15;//15% current HP
+                            double blackLightDmg = target.getHealth() * 0.095;//9.5% current HP, scales to abt 15% if you have void born total 12
+                            int totalVoidBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.VoidBorn);
+                            blackLightDmg *= BoxPlugin.instance.getVoidBornEnchant().getDamageAmpFromTotalLevel(totalVoidBornLvl);
                             Util.debug(p, "Divine Darkness activated");
 
                             if(target instanceof Player pTarget){
-                                calcDamage(pTarget, DamageType.OUT_OF_WORLD, blackLightDmg, p, e);
+                                calcDamage(pTarget, DamageType.OUT_OF_WORLD, blackLightDmg, p, e, attackStrength);
+                                Util.debug(p, "dealt " + (blackLightDmg * attackStrength) + " bonus void damage to " + target.getName());
                             } else {
-                                float attackStrength = p.getAttackCooldown();
                                 blackLightDmg *= attackStrength;
-                                target.damage(blackLightDmg, DamageSource.builder(DamageType.OUT_OF_WORLD).withCausingEntity(p).withDirectEntity(p).build());
+                                damageNonPlayer(target, DamageType.OUT_OF_WORLD, blackLightDmg, p, e);
                                 Util.debug(p, "dealt " + (blackLightDmg) + " bonus void damage to " + target.getName());
                             }
 
@@ -1740,8 +1905,7 @@ public class Listeners implements Listener {
         }
     }
 
-    @EventHandler
-    public void entityDamageBlackIce(EntityDamageByEntityEvent e){
+    public void entityDamageBlackIce(EntityDamageByEntityEvent e, float attackStrength){
         if(e.getDamager() instanceof Player && e.getEntity() instanceof LivingEntity && (e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             Player p = (Player) e.getDamager();
             //P is the main player with the black ice gear
@@ -1769,9 +1933,6 @@ public class Listeners implements Listener {
                 double blackIceDmgMult = CustomEnchantsMain.Enchant.BlackIce.instance.getDamageAmpFromTotalLevel(totalBlackIceLvl);
                 double blackIcedmg = blackIceDmgMult * (p.getAttribute(Attribute.MAX_HEALTH).getValue() - p.getHealth());
 
-                float attackStrength = p.getAttackCooldown();
-                blackIcedmg *= attackStrength;
-
                 if(target.getFreezeTicks() >= 140 && target.getFreezeTicks() < 480){
                     blackIcedmg *= 1.3;
                 }
@@ -1789,11 +1950,15 @@ public class Listeners implements Listener {
                             0.01,      // speed
                             iceData); //block type
                 }
+                int totalIceBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.IceBorn);
+                blackIcedmg *= BoxPlugin.instance.getIceBornEnchant().getDamageAmpFromTotalLevel(totalIceBornLvl);
                 if(target instanceof Player pTarget){
-                    calcDamage(pTarget, DamageType.FREEZE, blackIcedmg, p, e);
+                    calcDamage(pTarget, DamageType.FREEZE, blackIcedmg, p, e, attackStrength);
+                    Util.debug(p, "dealt " + (blackIcedmg * attackStrength) + " bonus ice damage to " + target.getName());
                 } else {
-                    target.damage(blackIcedmg, DamageSource.builder(DamageType.FREEZE).withCausingEntity(p).withDirectEntity(p).build());
-                    Util.debug(p, "dealt " + (blackIcedmg) + " bonus damage to " + target.getName());
+                    blackIcedmg *= attackStrength;
+                    damageNonPlayer(target, DamageType.FREEZE, blackIcedmg, p, e);
+                    Util.debug(p, "dealt " + (blackIcedmg) + " bonus ice damage to " + target.getName());
                 }
             }
             Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> p.removeMetadata("BlackIce_hit", BoxPlugin.instance));

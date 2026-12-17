@@ -45,6 +45,16 @@ public class AetherEventsManager {
         startEventTimers();
     }
 
+    public void reloadEventsConfig() {
+        File configFile = new File(BoxPlugin.instance.getDataFolder(), "events.yml");
+
+        try {
+            this.config.load(configFile);
+        } catch (IOException | InvalidConfigurationException e) {
+            e.printStackTrace();
+        }
+    }
+
     public boolean isOptIn(Player p){
         return !p.getPersistentDataContainer().getOrDefault(optOutKey, PersistentDataType.BOOLEAN, false);
     }
@@ -68,6 +78,7 @@ public class AetherEventsManager {
             this.curEvent = null;
         }
         this.activeEvent = status;
+        startMobClearChecks();
     }
 
     public void setCurEvent(Event event){
@@ -149,25 +160,40 @@ public class AetherEventsManager {
         }
     }
 
+    public void startMobClearChecks(){
+        World world = Bukkit.getWorld("Xanatos");
+        Bukkit.getScheduler().runTaskTimer(BoxPlugin.instance, task -> {
+            if(this.activeEvent && this.getCurEvent().instance.isMobEvent){
+                for(Entity e : world.getEntities()){
+                    if(e.getPersistentDataContainer().getOrDefault(getCurEvent().instance.getEventMobKey(), PersistentDataType.BOOLEAN, false)){
+                        BoxPlugin.instance.worldGuardUtil().removeStrayMobs(e);
+                    }
+                }
+            } else {
+                task.cancel();
+            }
+        }, 1L, 10L);
+    }
+
     public void startEventTimers(){
-//        Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, task -> {
-//            List<Event> eligibleEvents = Arrays.stream(Event.values()).filter(e -> getNumOptedInPlayers() >= e.instance.playerReq).toList();
-//            Event event = eligibleEvents.get(Util.getRand(eligibleEvents.size()));
-//
-//            event.instance.eventLogic();
-//            setCurEvent(event);
-//
-//            startEventTimers();//start a new event
-//        }, 20L *timeToNextEvent);
-//
-//        Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, task -> {
-//            for(Player p : Bukkit.getOnlinePlayers()){
-//                p.sendMessage(ChatColor.BLUE + "" + ChatColor.BOLD + "The next event starts in 5 minutes!");
-//                p.sendMessage(ChatColor.GREEN + "/events to toggle participation.");
-//            }
-//        }, 20L *(timeToNextEvent - 300));
-//
-//        timeToNextEvent = Util.getRand(1200) + 1800;//between 30 and 50 mins each
+        Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, task -> {
+            List<Event> eligibleEvents = Arrays.stream(Event.values()).filter(e -> getNumOptedInPlayers() >= e.instance.playerReq).toList();
+            Event event = eligibleEvents.get(Util.getRand(eligibleEvents.size()));
+
+            event.instance.eventLogic();
+            setCurEvent(event);
+
+            startEventTimers();//start a new event
+        }, 20L *timeToNextEvent);
+
+        Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, task -> {
+            for(Player p : Bukkit.getOnlinePlayers()){
+                p.sendMessage(ChatColor.BLUE + "" + ChatColor.BOLD + "The next event starts in 5 minutes!");
+                p.sendMessage(ChatColor.GREEN + "/events to toggle participation.");
+            }
+        }, 20L *(timeToNextEvent - 300));
+
+        timeToNextEvent = Util.getRand(1200) + 1800;//between 30 and 50 mins each
     }
 
     public void setSpecificEvent(String eventName){

@@ -256,13 +256,13 @@ public class AugmentedRailgun extends CustomItem {
                     if(d.getUniqueId().equals(p.getUniqueId())) continue;
                     ((LivingEntity) d).addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 2, true, false));
                 }
+                ((Entity) d).setMetadata("AttacklessDamage", getFMDV());
                 if(d instanceof Player && ((Player) d).isBlocking()) {
                     Util.hitThroughShield(p, (HumanEntity) d, 100, 30);
                 } else {
                     d.damage(100, p);
-                    d.setMetadata("AttacklessDamage", getFMDV());
-                    Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> d.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                 }
+                Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> ((Entity) d).removeMetadata("AttacklessDamage", BoxPlugin.instance));
             }
         }, 15);
     }

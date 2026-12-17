@@ -53,7 +53,7 @@ public class WardenFiesta extends AbstractEvent{
 
         x += xOffset;
         z += zOffset;
-        double y = getHighestSurfaceBlock(world, (int) x, (int) z, playerY - 10, playerY + 15);
+        double y = getHighestSurfaceBlock(world, (int) x, (int) z, playerY - 30, playerY + 15);
 
         if(y == -100){
             spawnMobs(origin, itteration + 1, p, sectionName);

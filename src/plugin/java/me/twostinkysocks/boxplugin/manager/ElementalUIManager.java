@@ -168,8 +168,9 @@ public class ElementalUIManager {
         ogmeta.setDisplayName(ChatColor.DARK_GREEN + "" + ChatColor.BOLD + "Overgrowth");
         ogmeta.setLore(List.of(//says lvl 100 cuz 100* % val
                 ChatColor.AQUA + "Each level of Overgrowth has a " + CustomEnchantsMain.Enchant.Overgrowth.instance.getChanceFromTotalLevel(1) + "% chance",
-                ChatColor.AQUA + "to heal " + Math.round(BoxPlugin.instance.getEnchantOvergrowth().getHealFromTotalLevel(100)*100)/100 + "% of the damage you took per level",
-                ChatColor.AQUA + "back over the next 5 seconds.",
+                ChatColor.AQUA + "to heal a % of the damage you took with diminishing",
+                ChatColor.AQUA + "returns per level back over the next 5 seconds.",
+                ChatColor.AQUA + "(ex: 4 lvls: ~20%, 16 lvls: ~37%)",
                 ChatColor.GREEN + "Total level is cumulative over all armor."
         ));
         overgrowth.setItemMeta(ogmeta);
@@ -1267,7 +1268,9 @@ public class ElementalUIManager {
                 ChatColor.AQUA + "Landing a crit has a " + CustomEnchantsMain.Enchant.DarkFlame.instance.getChanceFromTotalLevel(1) + "% chance to",
                 ChatColor.AQUA + "*stun* by applying Weakness 11, Slowness 11,",
                 ChatColor.AQUA + "and blindness while resetting the targets velocity",
-                ChatColor.AQUA + "for (1 * (Void Aspect Lvl + Magma Lvl) / 8) seconds"
+                ChatColor.AQUA + "for (1 * (Void Aspect Lvl + Magma Lvl) / 8) seconds",
+                ChatColor.AQUA + "Land a full charged hit without crit to apply slowness",
+                ChatColor.AQUA + "1 for 0.5s"
 
         ));
         darkFlame.setItemMeta(darkFlameMeta);
@@ -1418,7 +1421,7 @@ public class ElementalUIManager {
         ItemMeta shockMeta = shock.getItemMeta();
         shockMeta.setDisplayName(ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Black Light");
         shockMeta.setLore(List.of(
-                ChatColor.AQUA + "Landing 3 full charged hits within 4 seconds activates",
+                ChatColor.AQUA + "Landing 3 full charged hits within 3 seconds activates",
                 ChatColor.AQUA + "either Divine Darkness or Divine Light.",
                 "",
                 ChatColor.AQUA + "Divine Darkness: If both you AND the target have at least",

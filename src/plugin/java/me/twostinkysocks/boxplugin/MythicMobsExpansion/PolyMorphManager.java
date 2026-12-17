@@ -1,9 +1,12 @@
 package me.twostinkysocks.boxplugin.MythicMobsExpansion;
 
 import me.twostinkysocks.boxplugin.BoxPlugin;
+import me.twostinkysocks.boxplugin.customEnchants.CustomEnchantsMain;
+import me.twostinkysocks.boxplugin.util.Util;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -39,26 +42,24 @@ public class PolyMorphManager {
     }
 
     public ItemStack[] restoreInventory(Player p) {
-        String savedData = p.getPersistentDataContainer().get(inventoryKey, PersistentDataType.STRING);
+        byte[] savedData = p.getPersistentDataContainer().get(inventoryKey, PersistentDataType.BYTE_ARRAY);
         List<ItemStack> itemsToRestore = new ArrayList<>();
         if (savedData == null) return null;
 
-        try {
-            byte[] data = Base64.getDecoder().decode(savedData);
-
-            ByteArrayInputStream bais = new ByteArrayInputStream(data);
-            BukkitObjectInputStream ois = new BukkitObjectInputStream(bais);
-
+        try (BukkitObjectInputStream ois = new BukkitObjectInputStream(new ByteArrayInputStream(savedData))) {
             int count = ois.readInt();
+            if (count != p.getInventory().getSize()) {
+                throw new IOException("Invalid inventory size: " + count);
+            }
+            ItemStack[] items = new ItemStack[count];
+
             for (int i = 0; i < count; i++) {
-                itemsToRestore.add((ItemStack) ois.readObject());
+                items[i] = (ItemStack) ois.readObject();
             }
 
-            ItemStack[] items = itemsToRestore.toArray(new ItemStack[0]);
-
             p.getInventory().setContents(items);
-
             p.getPersistentDataContainer().remove(inventoryKey);
+
             return items;
         } catch (ClassNotFoundException e) {
             throw new RuntimeException(e);
@@ -71,7 +72,7 @@ public class PolyMorphManager {
         if (p.getPersistentDataContainer().has(inventoryKey)) {
             return; // Prevent overwriting an already saved inventory
         }
-        String base64ItemData;
+        byte[] base64ItemData;
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             BukkitObjectOutputStream oos = new BukkitObjectOutputStream(baos);
@@ -81,9 +82,9 @@ public class PolyMorphManager {
                 oos.writeObject(item);
             }
             oos.close();
-            base64ItemData = Base64.getEncoder().encodeToString(baos.toByteArray());
+            base64ItemData = baos.toByteArray();
 
-            p.getPersistentDataContainer().set(inventoryKey, PersistentDataType.STRING, base64ItemData);
+            p.getPersistentDataContainer().set(inventoryKey, PersistentDataType.BYTE_ARRAY, base64ItemData);
 
             p.getInventory().clear();
 
@@ -96,10 +97,33 @@ public class PolyMorphManager {
         return p.getPersistentDataContainer().getOrDefault(this.polyMorphTag, PersistentDataType.BOOLEAN, false);
     }
 
+    public void updateSpeed(Player p){
+        if(BoxPlugin.instance.getCurseManager().hasCurse(p)){
+            return;
+        }
+
+        p.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.1);
+        if(BoxPlugin.instance.getCustomEnchantsMain().hasFullSetBonus(p, CustomEnchantsMain.Enchant.WaterBorn)){
+            ItemStack boots = p.getInventory().getBoots();
+            if(boots != null && boots.hasItemMeta()){
+                double depthStiderLvl = 0;
+                if(boots.containsEnchantment(Enchantment.DEPTH_STRIDER)){
+                    depthStiderLvl = boots.getEnchantmentLevel(Enchantment.DEPTH_STRIDER);
+                }
+                if(depthStiderLvl > 0){
+                    int totalWaterBornLvl = BoxPlugin.instance.getCustomEnchantsMain().getCombinedEnchLevel(p, CustomEnchantsMain.Enchant.WaterBorn);
+                    double speedToAdd = ((depthStiderLvl/100.0) * ((BoxPlugin.instance.getWaterBornEnchant().getStackingSpeedFromTotalLevel(totalWaterBornLvl) / 3.0) + 1) / 5.0);
+                    p.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.1 + speedToAdd);
+                    Util.debug(p, "setting bonus speed +" + String.format("%.2f",speedToAdd * 1000) + "%");
+                }
+            }
+        }
+    }
+
     public void removePolymorph(Player p){
         p.getPersistentDataContainer().remove(this.polyMorphTag);
         ItemStack[] polyedItems = p.getInventory().getContents();
-        ItemStack[] oldItems = restoreInventory(p);
+        ItemStack[] oldItems =  restoreInventory(p);
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "undisguiseplayer " + p.getName());
         if(!Arrays.equals(oldItems, polyedItems)){//prevent dupe just in case
             for (ItemStack item : polyedItems) {
@@ -119,6 +143,7 @@ public class PolyMorphManager {
         Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, () -> {
             p.setHealth(p.getPersistentDataContainer().getOrDefault(this.oldHpKey, PersistentDataType.DOUBLE, 20.0) - (20.0 - hpBeforeReturn));
             p.getPersistentDataContainer().remove(this.oldHpKey);
+            updateSpeed(p);
         }, 2L);
     }
 }

@@ -73,10 +73,11 @@ public class InfernoTower extends CustomItem {
         p.getWorld().playSound(origin, Sound.ENTITY_BLAZE_AMBIENT, 1.0F, 0.75F);
         p.getWorld().playSound(origin, Sound.ENTITY_BLAZE_AMBIENT, 0.7F, 0.5F);
         p.getWorld().playSound(origin, Sound.AMBIENT_BASALT_DELTAS_MOOD, 2F, 2F);
+        World world = p.getWorld();
         Bukkit.getScheduler().runTaskTimer(BoxPlugin.instance, task -> {
             if(task.isCancelled()) return; // just in case
 
-            Collection<Entity> nearby = p.getWorld().getNearbyEntities(origin, 32, 32, 32, e ->
+            Collection<Entity> nearby = world.getNearbyEntities(origin, 32, 32, 32, e ->
                     !p.getUniqueId().equals(e.getUniqueId()) && (!(e instanceof Player player) || player.getGameMode() == GameMode.SURVIVAL)
                     && e instanceof LivingEntity && !e.isDead() && e.getLocation().distanceSquared(origin) <= 32 * 32);
             Util.debug(p, "Found " + nearby.size() + " living entities within 32 blocks");
@@ -90,17 +91,18 @@ public class InfernoTower extends CustomItem {
                 Vector travelDir = e.getLocation().toVector().add(new Vector(0, 1, 0)).subtract(origin.toVector());//dont get feet
                 //check if blocks are in the way
                 double distanceToTarget = travelDir.length();
-                RayTraceResult blocksInWay = p.getWorld().rayTraceBlocks(origin, travelDir.clone().normalize(), distanceToTarget);
+                RayTraceResult blocksInWay = world.rayTraceBlocks(origin, travelDir.clone().normalize(), distanceToTarget);
                 if(blocksInWay == null){
                     // draw line
                     Particle.DustOptions dustOptions = new Particle.DustOptions(Color.fromRGB(255, 0, 0), 1.5F);
                     RenderUtil.renderDustLine(origin, travelDir, dustOptions);
                     RenderUtil.renderParticleHelix(origin, travelDir, 0.3, 30, Particle.FLAME, 0.02);
-                    p.getWorld().playSound(e.getLocation(), Sound.ITEM_FIRECHARGE_USE, 0.7F, 1.5F);
-                    p.getWorld().playSound(origin, Sound.BLOCK_FIRE_EXTINGUISH, 0.6F, 1.4F);
-                    p.getWorld().playSound(origin, Sound.ITEM_FIRECHARGE_USE, 0.6F, 1.5F);
-                    p.getWorld().playSound(e.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.5F, 1.4F);
+                    world.playSound(e.getLocation(), Sound.ITEM_FIRECHARGE_USE, 0.7F, 1.5F);
+                    world.playSound(origin, Sound.BLOCK_FIRE_EXTINGUISH, 0.6F, 1.4F);
+                    world.playSound(origin, Sound.ITEM_FIRECHARGE_USE, 0.6F, 1.5F);
+                    world.playSound(e.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.5F, 1.4F);
                     LivingEntity dmg = (LivingEntity) e;
+                    dmg.setMetadata("AttacklessDamage", getFMDV());
                     if(dmg instanceof Player target) {
                         if(target.isBlocking()){
                             dmg.damage(damage*0.2, p);
@@ -110,7 +112,6 @@ public class InfernoTower extends CustomItem {
                     } else {
                         dmg.damage(damage*2, p);
                     }
-                    dmg.setMetadata("AttacklessDamage", getFMDV());
                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> dmg.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                 } else {
                     j++;

@@ -95,6 +95,7 @@ public class WaterTower extends CustomItem {
                     p.getWorld().playSound(e.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 0.9F, 1.8F);
                     p.getWorld().playSound(origin, Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 0.8F, 1.8F);
                     LivingEntity dmg = (LivingEntity) e;
+                    dmg.setMetadata("AttacklessDamage", getFMDV());
                     if(dmg instanceof Player target) {
                         if(target.isBlocking()){
                             dmg.damage(damage*0.2, p);
@@ -105,7 +106,6 @@ public class WaterTower extends CustomItem {
                         dmg.damage(damage*2, p);
                     }
                     dmg.damage(100, p);
-                    dmg.setMetadata("AttacklessDamage", getFMDV());
                     Bukkit.getScheduler().runTask(BoxPlugin.instance, () -> dmg.removeMetadata("AttacklessDamage", BoxPlugin.instance));
                 } else {
                     j++;

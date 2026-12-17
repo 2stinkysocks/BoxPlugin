@@ -11,8 +11,9 @@ import org.bukkit.persistence.PersistentDataType;
 public class OverGrowthEnchant extends AbstractEnchant {
     private String enchantName;
     private NamespacedKey enchantKey;
-    private final double PERCENT_HEAL_PER_LEVEL = 0.03;
-    private final int CHANCE_PER_LVL = 4;
+    private final double LOG_HEAL_PER_LEVEL = 1.5;
+    private final double CHANCE_PER_LVL = 4;
+    private final double LOG_BASE = 1.09;
     public OverGrowthEnchant() {
         setEnchantName("Overgrowth");
         setEnchantKey(new NamespacedKey(BoxPlugin.instance, "OverGrowth_Enchant"));
@@ -77,7 +78,7 @@ public class OverGrowthEnchant extends AbstractEnchant {
     }
     @Override
     public double getHealFromTotalLevel(int totalLvl){
-        return (totalLvl * PERCENT_HEAL_PER_LEVEL);
+        return ((Math.log(totalLvl * LOG_HEAL_PER_LEVEL) / Math.log(LOG_BASE))/100.0);
     }
     @Override
     public double getChanceFromTotalLevel(int totalLvl){

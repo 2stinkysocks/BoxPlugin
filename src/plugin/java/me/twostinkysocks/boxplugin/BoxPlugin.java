@@ -31,6 +31,7 @@ import me.twostinkysocks.boxplugin.perks.Upgradable;
 import me.twostinkysocks.boxplugin.util.MarketJob;
 import me.twostinkysocks.boxplugin.util.PlaceholderAPIExpansion;
 import me.twostinkysocks.boxplugin.util.Util;
+import me.twostinkysocks.boxplugin.util.worldGuardUtil;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
 import net.milkbowl.vault.economy.Economy;
@@ -40,6 +41,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
@@ -50,6 +52,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.StringUtil;
+import org.bukkit.util.Vector;
 import org.quartz.*;
 import org.quartz.impl.StdSchedulerFactory;
 import su.nightexpress.excellentcrates.CratesPlugin;
@@ -121,6 +124,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
     private ElementalUIManager elementManager;
     private ItemFilterManager itemFilterManager;
     private PolyMorphManager polyMoprhManager;
+    private worldGuardUtil worldGuardUtil;
 
     private Economy econ = null;
 
@@ -131,6 +135,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
     private YamlConfiguration offlineXPFile;
 
     public static StateFlag EVENT_AREA;
+    public static StateFlag DAMAGE_ALLAY;
     public static StateFlag KOTH_AREA;
 
     @Override
@@ -166,6 +171,8 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
             saveDefaultConfig();
         }
         reloadConfig();
+        this.getAetherEventsManager().reloadEventsConfig();
+
         File data = new File(getDataFolder(), "offlinexp.yml");
         if(!data.exists()){
             data.getParentFile().mkdirs();
@@ -231,6 +238,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         elementManager = new ElementalUIManager();
         aetherEventsManager = new AetherEventsManager();
         polyMoprhManager = new PolyMorphManager();
+        worldGuardUtil = new worldGuardUtil();
 
         excellentCrates = (CratesPlugin) getServer().getPluginManager().getPlugin("ExcellentCrates");
         keyManager = excellentCrates.getKeyManager();
@@ -294,6 +302,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
         getCommand("endevent").setExecutor(this);
         getCommand("endevent").setExecutor(this);
         getCommand("events").setExecutor(this);
+        getCommand("aethertp").setExecutor(this);
         getServer().getPluginManager().registerEvents(new Listeners(), this);
         getServer().getPluginManager().registerEvents(new ArmorEquipEventListener(), this);
         getServer().getPluginManager().registerEvents(this, this);
@@ -402,6 +411,16 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
                 KOTH_AREA = (StateFlag) existing;
             }
         }
+        try{
+            StateFlag flag = new StateFlag("damageAllay", true);
+            fr.register(flag);
+            DAMAGE_ALLAY = flag;
+        } catch(FlagConflictException e) {
+            Flag<?> existing = fr.get("damageAllay");
+            if(existing instanceof StateFlag) {
+                DAMAGE_ALLAY = (StateFlag) existing;
+            }
+        }
     }
 
 
@@ -490,6 +509,9 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
 
     public PolyMorphManager getPolyMoprhManager(){
         return polyMoprhManager;
+    }
+    public worldGuardUtil worldGuardUtil(){
+        return worldGuardUtil;
     }
 
     public LotteryManager getLotteryManager() {
@@ -607,6 +629,33 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
                 }
                 placedBlocks = new ArrayList<>();
                 sender.sendMessage(ChatColor.GREEN + "Reset placed blocks!");
+            } else if (label.equals("aethertp")) {
+                if(args.length != 4 || Bukkit.getPlayer(args[0]) == null) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /aethertp <player> <x, y, z>");
+                    return true;
+                }
+                try {
+                    double x = Double.parseDouble(args[1]);
+                    double y = Double.parseDouble(args[2]);
+                    double z = Double.parseDouble(args[3]);
+                    Player toTP = Bukkit.getPlayer(args[0]);
+                    //Preserve current direction and velocity
+                    float yaw = toTP.getLocation().getYaw();
+                    float pitch = toTP.getLocation().getPitch();
+                    Vector velocity = toTP.getVelocity().clone();
+
+                    Location loc = new Location(toTP.getWorld(), x, y, z, yaw, pitch);
+
+                    toTP.teleport(loc);
+
+                    Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, () -> {
+                        if (toTP.isOnline()) {
+                            toTP.setVelocity(velocity);
+                        }
+                    }, 2L);
+                } catch (NumberFormatException e){
+                    sender.sendMessage(ChatColor.RED + "Usage: /aethertp <player> <x, y, z>");
+                }
             }
         } else {
             Player p = (Player) sender;
@@ -1349,6 +1398,37 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
                     p.sendMessage(ChatColor.GREEN + "You will now be included in future events.");
                 }
                 return true;
+            } else if (label.equals("aethertp")) {
+                if(!sender.hasPermission("boxplugin.manageitems")) {
+                    sender.sendMessage(ChatColor.RED + "You don't have permission!");
+                    return true;
+                }
+                if(args.length != 4 || Bukkit.getPlayer(args[0]) == null) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /aethertp <player> <x, y, z>");
+                    return true;
+                }
+                try {
+                    double x = Double.parseDouble(args[1]);
+                    double y = Double.parseDouble(args[2]);
+                    double z = Double.parseDouble(args[3]);
+                    Player toTP = Bukkit.getPlayer(args[0]);
+                    //Preserve current direction and velocity
+                    float yaw = toTP.getLocation().getYaw();
+                    float pitch = toTP.getLocation().getPitch();
+                    Vector velocity = toTP.getVelocity().clone();
+
+                    Location loc = new Location(toTP.getWorld(), x, y, z, yaw, pitch);
+
+                    toTP.teleport(loc);
+
+                    Bukkit.getScheduler().runTaskLater(BoxPlugin.instance, () -> {
+                        if (toTP.isOnline()) {
+                            toTP.setVelocity(velocity);
+                        }
+                    }, 2L);
+                } catch (NumberFormatException e){
+                    sender.sendMessage(ChatColor.RED + "Usage: /aethertp <player> <x, y, z>");
+                }
             }
         }
 
@@ -1369,7 +1449,7 @@ public final class BoxPlugin extends JavaPlugin implements CommandExecutor, TabC
                 StringUtil.copyPartialMatches(args[1], Bukkit.getOnlinePlayers().stream().map(p -> p.getName()).collect(Collectors.toList()), completions);
                 return completions;
             }
-        } else if(alias.equals("sus")) {
+        } else if(alias.equals("sus") || (alias.equals("aethertp") && args.length == 1)) {
             StringUtil.copyPartialMatches(args[0], Bukkit.getOnlinePlayers().stream().map(p -> p.getName()).collect(Collectors.toList()), completions);
             return completions;
         } else if(alias.equals("resetperks") || alias.equals("resetpillars") || alias.equals("getrubies") || alias.equals("setrubies")) {
