@@ -1,7 +1,8 @@
 {
-  "package": "me.twostinkysocks.boxplugin.MythicMobsExpansion",
+  "package": "me.twostinkysocks.boxplugin.mixin",
   "mixins": [
     "DropTableMixin",
-    "DropMixin"
+    "DropMixin",
+    "EnderDragonMixin"
   ]
 }

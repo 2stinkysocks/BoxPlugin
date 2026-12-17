@@ -1,20 +1,17 @@
-package me.twostinkysocks.boxplugin.MythicMobsExpansion;
+package me.twostinkysocks.boxplugin.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.lumine.mythic.api.adapters.AbstractEntity;
 import io.lumine.mythic.api.drops.DropMetadata;
-import io.lumine.mythic.api.mobs.MythicMob;
 import io.lumine.mythic.bukkit.utils.numbers.Numbers;
 import io.lumine.mythic.core.drops.Drop;
 import io.lumine.mythic.core.drops.DropTable;
-import io.lumine.mythic.core.mobs.ActiveMob;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(DropTable.class)
 public class DropTableMixin {
